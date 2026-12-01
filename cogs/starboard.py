@@ -4,6 +4,8 @@ de reactions avec l'emoji configure.
 Le nombre d'etoiles est relu sur le message Discord a chaque reaction (pas de
 compteur maintenu a la main : un retrait/ajout ne peut donc pas le fausser).
 """
+import asyncio
+
 import discord
 from discord.ext import commands
 
@@ -40,6 +42,7 @@ class cmdstarboard(commands.Cog):
     def __init__(self, bot, db):
         self.bot = bot
         self.db = db
+        self._sync_locks: dict = {}
 
     # ── Configuration ────────────────────────────────────────────────────────
 
@@ -128,11 +131,27 @@ class cmdstarboard(commands.Cog):
             return None
         try:
             return await channel.fetch_message(int(entry["forwarded_message_id"]))
-        except (discord.NotFound, discord.HTTPException):
+        except discord.NotFound:
             return None
+        # Other HTTP errors propagate: treating them as "missing" would post a duplicate.
+
 
     async def sync_message(self, message, cfg: dict):
         """Cree, met a jour ou retire l'entree starboard du message."""
+        # One lock per message, so concurrent reactions cannot post it twice.
+        # The entry holds [lock, users] and is dropped once nobody uses it.
+        key = (message.guild.id, message.id)
+        slot = self._sync_locks.setdefault(key, [asyncio.Lock(), 0])
+        slot[1] += 1
+        try:
+            async with slot[0]:
+                await self._sync_message_locked(message, cfg)
+        finally:
+            slot[1] -= 1
+            if slot[1] == 0:
+                self._sync_locks.pop(key, None)
+
+    async def _sync_message_locked(self, message, cfg: dict):
         guild_id = message.guild.id
         board = message.guild.get_channel(cfg["channel_id"]) if cfg["channel_id"] else None
         if board is None or message.channel.id == board.id:

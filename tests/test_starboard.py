@@ -93,6 +93,46 @@ class TestStarboard(unittest.TestCase):
         forwarded.edit.assert_awaited_once()
         self.assertEqual(self.cog.get_entry(GUILD, msg.id)["stars"], 3)
 
+    def test_reactions_simultanees_publient_une_seule_fois(self):
+        self.cog.update_starboard_config(GUILD, channel_id=BOARD, emoji="⭐", min_stars=2)
+        cfg = self.cog.get_starboard_config(GUILD)
+        msg, board, forwarded = _message(stars=2)
+
+        async def slow_send(**kwargs):
+            await asyncio.sleep(0.01)
+            return forwarded
+        board.send = AsyncMock(side_effect=slow_send)
+
+        async def both():
+            await asyncio.gather(self.cog.sync_message(msg, cfg), self.cog.sync_message(msg, cfg))
+        self.run_async(both())
+        board.send.assert_awaited_once()
+        forwarded.edit.assert_awaited_once()
+        self.assertEqual(self.cog._sync_locks, {})
+
+    def test_erreur_http_transitoire_ne_republie_pas(self):
+        from unittest.mock import patch
+
+        import cogs.starboard as sb
+
+        # The conftest stub does not provide real exception classes.
+        not_found = type("NotFound", (Exception,), {})
+        http_error = type("HTTPException", (Exception,), {})
+        with patch.object(sb.discord, "NotFound", not_found), \
+                patch.object(sb.discord, "HTTPException", http_error):
+            self._check_transient_error(http_error)
+
+    def _check_transient_error(self, http_error):
+        self.cog.update_starboard_config(GUILD, channel_id=BOARD, emoji="⭐", min_stars=2)
+        cfg = self.cog.get_starboard_config(GUILD)
+        msg, board, _ = _message(stars=2)
+        self.run_async(self.cog.sync_message(msg, cfg))
+        msg, board, _ = _message(stars=3)
+        board.fetch_message = AsyncMock(side_effect=http_error("503"))
+        with self.assertRaises(http_error):
+            self.run_async(self.cog.sync_message(msg, cfg))
+        board.send.assert_not_called()
+
     def test_sous_le_seuil_retire_l_entree(self):
         self.cog.update_starboard_config(GUILD, channel_id=BOARD, emoji="⭐", min_stars=2)
         cfg = self.cog.get_starboard_config(GUILD)
