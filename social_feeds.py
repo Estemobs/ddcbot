@@ -13,7 +13,10 @@ Les appels HTTP et l'affichage restent dans le cog.
 """
 
 import re
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # types et ParseError uniquement
+
+from defusedxml import DefusedXmlException
+from defusedxml.ElementTree import fromstring as safe_fromstring
 
 ATOM_NS = "http://www.w3.org/2005/Atom"
 YT_NS = "http://www.youtube.com/xml/schemas/2015"
@@ -92,7 +95,7 @@ def extract_youtube_channel_id(text: str):
 
 def parse_atom(body: str) -> list:
     """Flux Atom (YouTube, Reddit). Renvoie les elements du plus recent au plus ancien."""
-    root = ET.fromstring(body)
+    root = safe_fromstring(body)
     ns = {"a": ATOM_NS, "yt": YT_NS, "m": MEDIA_NS}
     items = []
     for entry in root.findall("a:entry", ns):
@@ -118,7 +121,7 @@ def parse_atom(body: str) -> list:
 
 def parse_rss(body: str) -> list:
     """Flux RSS 2.0 (podcasts et la majorite des blogs)."""
-    root = ET.fromstring(body)
+    root = safe_fromstring(body)
     channel = root.find("channel")
     if channel is None:
         return []
@@ -145,8 +148,9 @@ def parse_rss(body: str) -> list:
 def parse_feed(body: str) -> list:
     """Detecte Atom ou RSS et delegue. Renvoie [] si le corps n'est pas un flux."""
     try:
-        root = ET.fromstring(body)
-    except ET.ParseError:
+        root = safe_fromstring(body)
+    except (ET.ParseError, DefusedXmlException):
+        # Corps invalide, ou XML piege (entites, DTD) : on ignore le flux.
         return []
     tag = root.tag.rsplit("}", 1)[-1].lower()
     if tag == "feed":

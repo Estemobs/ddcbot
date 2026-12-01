@@ -1,6 +1,6 @@
 import asyncio
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 from data.db import Database
 from cogs.minecraft import cmdminecraft, RCONClient, RCONError, sanitize_minecraft_input

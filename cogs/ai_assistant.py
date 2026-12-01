@@ -1,5 +1,4 @@
 import asyncio
-import html
 import io
 import re
 import time
@@ -111,7 +110,7 @@ class cmdai(commands.Cog):
             ("llama-2-7b", None),
         ]
 
-        for model_name, provider in models_and_providers:
+        for model_name, _provider in models_and_providers:
             try:
                 print(f"[AI] Tentative avec {model_name}...")
                 client = AsyncClient(timeout=PROVIDER_TIMEOUT)

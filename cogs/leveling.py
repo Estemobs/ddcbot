@@ -117,7 +117,6 @@ class cmdleveling(commands.Cog):
     @commands.command()
     async def rank(self, ctx, member: discord.Member = None):
         member = member or ctx.author
-        cfg = self.get_config(ctx.guild.id)
         xp = self.get_xp(member.id)
         level = level_from_xp(xp)
         in_level = xp_in_level(xp)

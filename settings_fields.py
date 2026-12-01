@@ -94,7 +94,7 @@ def parse_value(field: Field, raw: str):
         try:
             number = float(raw.replace(",", ".").strip())
         except ValueError:
-            raise FieldError("Donnez un nombre.")
+            raise FieldError("Donnez un nombre.") from None
         if field.minimum is not None and number < field.minimum:
             raise FieldError(f"La valeur doit être ≥ {field.minimum:g}.")
         if field.maximum is not None and number > field.maximum:

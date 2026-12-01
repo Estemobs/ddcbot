@@ -1,6 +1,6 @@
 import unittest
 import time
-from unittest.mock import MagicMock, AsyncMock
+from unittest.mock import MagicMock
 
 from data.db import Database
 

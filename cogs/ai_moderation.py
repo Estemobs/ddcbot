@@ -10,7 +10,6 @@ import time
 import discord
 from discord.ext import commands
 
-from cogs.i18n import t
 
 DEFAULT_AI_MOD_CONFIG = {
     "enabled": False,
@@ -144,7 +143,6 @@ class cmdaimoderation(commands.Cog):
 
     async def _enforce(self, message: discord.Message, cfg: dict, result: dict):
         action = cfg["action"]
-        reason = f"[AI-Mod] {result.get('reason', 'Contenu toxique detecte')} (score: {result.get('score', '?')})"
 
         if action in ("delete", "warn_delete"):
             try:

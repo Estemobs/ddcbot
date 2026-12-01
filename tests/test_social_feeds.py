@@ -6,6 +6,8 @@ import conftest  # noqa: F401
 
 import unittest
 
+import social_feeds
+
 from social_feeds import (
     FeedItem, KINDS, extract_youtube_channel_id, feed_url, new_items,
     parse_atom, parse_feed, parse_kick, parse_rss,
@@ -245,3 +247,11 @@ class TestKinds(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFeedSecurity(unittest.TestCase):
+    def test_entites_xml_refusees(self):
+        bomb = ('<?xml version="1.0"?><!DOCTYPE rss [<!ENTITY a "aaaaaaaaaa">'
+                '<!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;">]>'
+                '<rss><channel><item><title>&b;</title><guid>1</guid></item></channel></rss>')
+        self.assertEqual(social_feeds.parse_feed(bomb), [])
