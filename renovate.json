@@ -1,22 +1,42 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended"
+  ],
   "automerge": true,
   "automergeStrategy": "squash",
   "platformAutomerge": true,
-  "labels": ["dependencies"],
+  "labels": [
+    "dependencies"
+  ],
   "packageRules": [
     {
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
       "automerge": true
     },
     {
-      "matchUpdateTypes": ["major"],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "automerge": false
     },
     {
-      "matchPackageNames": ["numpy"],
+      "matchPackageNames": [
+        "numpy"
+      ],
       "enabled": false
+    },
+    {
+      "description": "fastapi 0.165 is incompatible with opentelemetry-api 1.46 (get_logger signature)",
+      "matchPackageNames": [
+        "opentelemetry-api"
+      ],
+      "allowedVersions": "<1.46"
     }
   ]
 }
