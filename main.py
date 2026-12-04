@@ -2,7 +2,6 @@ import asyncio
 import discord
 import json
 import os
-import sqlite3
 import traceback
 from datetime import datetime
 from discord.ext import commands

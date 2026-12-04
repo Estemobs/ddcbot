@@ -81,6 +81,20 @@ Le dashboard démarre automatiquement avec Docker (service `dashboard`). Pour le
 python -m web_dashboard.main
 ```
 
+### Authentification (obligatoire)
+
+Le dashboard donne la main sur toute la configuration du bot : il **refuse de servir
+les pages (HTTP 503) tant que `DASHBOARD_TOKEN` n'est pas défini** dans `.env`.
+Générez un token long et aléatoire, par exemple :
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+- Connexion par formulaire (cookie de session 24 h) ou en-tête `X-API-Key`
+  (`DASHBOARD_TOKEN` ou `DASHBOARD_API_KEY`) pour l'API JSON.
+- Pour un usage strictement local sans mot de passe : `DASHBOARD_ALLOW_NO_AUTH=1`.
+
 Le dashboard sera accessible sur `http://<IP>:<DASHBOARD_PORT>` (par défaut `http://localhost:8080`).
 
 ### Configuration du dashboard

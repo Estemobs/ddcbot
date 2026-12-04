@@ -4,7 +4,6 @@ Permet de verrouiller rapidement tous les salons du serveur
 (mode nuit / urgence) ou de selectionner les salons a verrouiller.
 """
 
-import json
 
 import discord
 from discord.ext import commands

@@ -318,7 +318,7 @@ class cmdincome(commands.Cog):
             return
 
         role_list = []
-        for role_id, role_data in role_income.items():
+        for role_data in role_income.values():
             role_list.append(f"{role_data['name']} : {role_data['amount']} collectable toutes les {role_data['collect_interval']//3600} heures.")
 
         await ctx.send("Liste des rôles avec gains associés :\n" + "\n".join(role_list))

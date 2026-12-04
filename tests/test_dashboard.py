@@ -729,8 +729,24 @@ class TestDashboardAuth(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn("Token invalide", resp.text)
 
+    def test_api_key_vide_refusee(self):
+        dashboard.API_KEY = ""
+        resp = self.client.get("/api/stats", headers={"X-API-Key": ""})
+        self.assertEqual(resp.status_code, 401)
+
+    def test_sans_token_dashboard_desactive(self):
+        old_allow = dashboard.ALLOW_NO_AUTH
+        dashboard.DASHBOARD_TOKEN = ""
+        dashboard.ALLOW_NO_AUTH = False
+        try:
+            for path in ("/", "/api/stats", "/login"):
+                resp = self.client.get(path)
+                self.assertEqual(resp.status_code, 503, path)
+        finally:
+            dashboard.ALLOW_NO_AUTH = old_allow
+
     def test_login_rate_limit(self):
-        for i in range(6):
+        for _ in range(6):
             self.client.post("/login", data={"token": "bad"})
         resp = self.client.post("/login", data={"token": "bad"})
         self.assertIn("Trop de tentatives", resp.text)

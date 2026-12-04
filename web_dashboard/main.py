@@ -6,6 +6,7 @@ configurations par serveur.
 """
 
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -15,7 +16,7 @@ import time
 from collections import defaultdict
 
 from fastapi import FastAPI, Request, Form
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
@@ -124,6 +125,10 @@ shop = ShopEngine(db)
 
 DASHBOARD_TOKEN = os.environ.get("DASHBOARD_TOKEN", "")
 API_KEY = os.environ.get("DASHBOARD_API_KEY", "")
+# Sans token, le dashboard refuse de servir (503) : il donne la main sur toute
+# la configuration du bot. DASHBOARD_ALLOW_NO_AUTH=1 desactive cette securite
+# (developpement local uniquement).
+ALLOW_NO_AUTH = os.environ.get("DASHBOARD_ALLOW_NO_AUTH", "").strip().lower() in ("1", "true", "yes")
 _sessions = {}
 
 # ── Rate limiting ──
@@ -146,11 +151,22 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def _secret_matches(candidate: str, *secrets_: str) -> bool:
+    """Comparaison a temps constant, en ignorant les secrets non configures."""
+    if not candidate:
+        return False
+    ok = False
+    for secret in secrets_:
+        if secret and hmac.compare_digest(candidate.encode(), secret.encode()):
+            ok = True
+    return ok
+
+
 def require_auth(request: Request) -> bool:
     if not DASHBOARD_TOKEN:
-        return True
-    api_key_header = request.headers.get("X-API-Key")
-    if api_key_header and api_key_header in (API_KEY, DASHBOARD_TOKEN):
+        return ALLOW_NO_AUTH
+    api_key_header = request.headers.get("X-API-Key", "")
+    if _secret_matches(api_key_header, API_KEY, DASHBOARD_TOKEN):
         return True
     session_id = request.cookies.get("ddc_session")
     if session_id and session_id in _sessions:
@@ -163,7 +179,15 @@ def require_auth(request: Request) -> bool:
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
     path = request.url.path
-    if path.startswith("/static") or path == "/login" or path == "/api/login":
+    if path.startswith("/static"):
+        return await call_next(request)
+    if not DASHBOARD_TOKEN and not ALLOW_NO_AUTH:
+        return PlainTextResponse(
+            "Dashboard desactive : definissez DASHBOARD_TOKEN dans .env "
+            "(ou DASHBOARD_ALLOW_NO_AUTH=1 pour un usage local sans authentification).",
+            status_code=503,
+        )
+    if path == "/login" or path == "/api/login":
         return await call_next(request)
     if not require_auth(request):
         lang = resolve_lang(request)
@@ -197,12 +221,12 @@ async def login_submit(request: Request, token: str = Form(...)):
             "error": get_text("login.too_many", lang, seconds=RATE_LIMIT_WINDOW),
         })
 
-    if token == DASHBOARD_TOKEN:
+    if _secret_matches(token, DASHBOARD_TOKEN):
         _login_attempts[client_ip] = []
         session_id = secrets.token_urlsafe(32)
         _sessions[session_id] = time.time() + 86400
         response = RedirectResponse("/", status_code=303)
-        response.set_cookie("ddc_session", session_id, httponly=True, max_age=86400)
+        response.set_cookie("ddc_session", session_id, httponly=True, samesite="lax", max_age=86400)
         return response
 
     _record_login_attempt(client_ip)
@@ -2236,5 +2260,12 @@ async def guild_giveaway_end(guild_id: int, giveaway_id: int = Form(...)):
 if __name__ == "__main__":
     import uvicorn
     host = os.environ.get("DASHBOARD_HOST", "0.0.0.0")
+    if not DASHBOARD_TOKEN:
+        print(
+            "ATTENTION : DASHBOARD_TOKEN est vide. "
+            + ("Le dashboard tourne SANS authentification (DASHBOARD_ALLOW_NO_AUTH=1)."
+               if ALLOW_NO_AUTH else "Toutes les pages repondront 503 tant qu'il n'est pas defini."),
+            file=sys.stderr,
+        )
     port = int(os.environ.get("DASHBOARD_PORT", "8080"))
     uvicorn.run(app, host=host, port=port)

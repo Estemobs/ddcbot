@@ -165,7 +165,6 @@ EXPECTED_COMMANDS = {
     "shopstats",
     "casinostats",
     "inviterewards",
-    "collect_income",
     "birthday",
     "birthdaydel",
     "birthdays",

@@ -6,6 +6,9 @@ from unittest.mock import MagicMock
 # Make the root project directory importable from within tests/
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Les tests du dashboard tournent sans token, sauf ceux qui testent l'auth.
+os.environ.setdefault("DASHBOARD_ALLOW_NO_AUTH", "1")
+
 # Build a comprehensive discord.py stub so cogs can be imported
 # and instantiated without discord.py installed.
 if "discord" not in sys.modules:

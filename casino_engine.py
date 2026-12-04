@@ -354,7 +354,7 @@ class CasinoEngine:
         try:
             guess = int(guess)
         except (TypeError, ValueError):
-            raise CasinoError(f"Choisissez un chiffre entre 1 et {faces}.")
+            raise CasinoError(f"Choisissez un chiffre entre 1 et {faces}.") from None
         if not 1 <= guess <= faces:
             raise CasinoError(f"Choisissez un chiffre entre 1 et {faces}.")
         roll = self.rng.randint(1, faces)

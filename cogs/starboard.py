@@ -1,320 +1,268 @@
+"""Starboard : republie dans un salon dedie les messages qui recoivent assez
+de reactions avec l'emoji configure.
+
+Le nombre d'etoiles est relu sur le message Discord a chaque reaction (pas de
+compteur maintenu a la main : un retrait/ajout ne peut donc pas le fausser).
+"""
 import asyncio
-import json
-import time
 
 import discord
 from discord.ext import commands
 
 STARBOARD_EMOJI = "🌟"
+DEFAULT_MIN_STARS = 5
+
+CONFIG_DEFAULTS = {
+    "channel_id": 0,
+    "emoji": STARBOARD_EMOJI,
+    "min_stars": DEFAULT_MIN_STARS,
+    "include_bot_messages": 0,
+    "exclude_pinned": 1,
+}
+
+
+def count_stars(message, emoji: str) -> int:
+    """Nombre de reactions `emoji` sur le message, hors reaction du bot."""
+    for reaction in getattr(message, "reactions", None) or []:
+        if str(reaction.emoji) == emoji:
+            return max(0, reaction.count - (1 if getattr(reaction, "me", False) else 0))
+    return 0
+
+
+def parse_on_off(value: str):
+    value = (value or "").lower()
+    if value in ("on", "oui", "1", "true"):
+        return True
+    if value in ("off", "non", "0", "false"):
+        return False
+    return None
 
 
 class cmdstarboard(commands.Cog):
     def __init__(self, bot, db):
         self.bot = bot
         self.db = db
-        self._reaction_task = None
-        self._process_task = None
+        self._sync_locks: dict = {}
 
-    def set_starboard_channel(self, guild_id: int, channel_id: int, emoji: str = "🌟", min_stars: int = 5):
-        self.db.execute(
-            "INSERT INTO starboard_config (guild_id, channel_id, emoji, min_stars) "
-            "VALUES (?, ?, ?, ?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET "
-            "channel_id=excluded.channel_id, emoji=excluded.emoji, min_stars=excluded.min_stars",
-            (guild_id, channel_id, emoji, min_stars),
-        )
+    # ── Configuration ────────────────────────────────────────────────────────
 
     def get_starboard_config(self, guild_id: int):
-        row = self.db.fetchone(
-            "SELECT * FROM starboard_config WHERE guild_id = ?", (guild_id,)
-        )
-        if row:
-            return dict(row)
-        return None
+        row = self.db.fetchone("SELECT * FROM starboard_config WHERE guild_id = ?", (guild_id,))
+        if not row:
+            return None
+        cfg = dict(CONFIG_DEFAULTS)
+        cfg.update({k: v for k, v in dict(row).items() if v is not None})
+        return cfg
 
-    def set_starboard_settings(
-        self,
-        guild_id: int,
-        emoji: str = "🌟",
-        min_stars: int = 5,
-        include_bot_messages: int = 0,
-        exclude_pinned: int = 1,
-    ):
+    def update_starboard_config(self, guild_id: int, **fields):
+        """Met a jour uniquement les champs fournis (les autres sont conserves)."""
+        unknown = set(fields) - set(CONFIG_DEFAULTS)
+        if unknown:
+            raise ValueError(f"Champs inconnus : {sorted(unknown)}")
+        cfg = self.get_starboard_config(guild_id) or dict(CONFIG_DEFAULTS)
+        cfg.update(fields)
         self.db.execute(
-            "INSERT INTO starboard_config (guild_id, emoji, min_stars, include_bot_messages, exclude_pinned) "
-            "VALUES (?, ?, ?, ?, ?) "
+            "INSERT INTO starboard_config "
+            "(guild_id, channel_id, emoji, min_stars, include_bot_messages, exclude_pinned) "
+            "VALUES (?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(guild_id) DO UPDATE SET "
-            "emoji=excluded.emoji, min_stars=excluded.min_stars, "
-            "include_bot_messages=excluded.include_bot_messages, "
-            "exclude_pinned=excluded.exclude_pinned",
-            (guild_id, emoji, min_stars, include_bot_messages, exclude_pinned),
+            "channel_id=excluded.channel_id, emoji=excluded.emoji, min_stars=excluded.min_stars, "
+            "include_bot_messages=excluded.include_bot_messages, exclude_pinned=excluded.exclude_pinned",
+            (guild_id, cfg["channel_id"], cfg["emoji"], cfg["min_stars"],
+             int(bool(cfg["include_bot_messages"])), int(bool(cfg["exclude_pinned"]))),
         )
+        return cfg
 
-    def is_starboard_message(self, message: discord.Message) -> bool:
-        if message.guild is None:
-            return False
-        cfg = self.get_starboard_message_config(message.guild.id, message.id)
-        return cfg is not None
+    # Compatibilite avec l'ancienne API (dashboard, plugins).
+    def set_starboard_channel(self, guild_id: int, channel_id: int, **fields):
+        return self.update_starboard_config(guild_id, channel_id=channel_id, **fields)
 
-    def get_starboard_message_config(self, guild_id: int, message_id: int):
-        row = self.db.fetchone(
+    def set_starboard_settings(self, guild_id: int, **fields):
+        return self.update_starboard_config(guild_id, **fields)
+
+    # ── Entrees ──────────────────────────────────────────────────────────────
+
+    def get_entry(self, guild_id: int, message_id: int):
+        return self.db.fetchone(
             "SELECT * FROM starboard_entries WHERE guild_id = ? AND message_id = ?",
             (guild_id, message_id),
         )
-        return row
 
-    def add_star_to_message(self, guild_id: int, message_id: int, user_id: int):
-        existing = self.db.fetchone(
-            "SELECT stars FROM starboard_entries WHERE guild_id = ? AND message_id = ?",
-            (guild_id, message_id),
+    def save_entry(self, guild_id: int, message_id: int, stars: int, forwarded_message_id):
+        self.db.execute(
+            "INSERT INTO starboard_entries "
+            "(guild_id, message_id, source_message_id, stars, forwarded_message_id) "
+            "VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(guild_id, message_id) DO UPDATE SET "
+            "stars=excluded.stars, forwarded_message_id=excluded.forwarded_message_id",
+            (guild_id, message_id, message_id, stars, forwarded_message_id),
         )
-        if existing is None:
-            self.db.execute(
-                "INSERT INTO starboard_entries (guild_id, message_id, stars) VALUES (?, ?, 1)",
-                (guild_id, message_id),
-            )
-            new_stars = 1
-        else:
-            new_stars = existing["stars"] + 1
-            self.db.execute(
-                "UPDATE starboard_entries SET stars = ? WHERE guild_id = ? AND message_id = ?",
-                (new_stars, guild_id, message_id),
-            )
-        return new_stars
 
-    def remove_star_from_message(self, guild_id: int, message_id: int):
+    def delete_entry(self, guild_id: int, message_id: int):
         self.db.execute(
             "DELETE FROM starboard_entries WHERE guild_id = ? AND message_id = ?",
             (guild_id, message_id),
         )
 
-    def get_message_stars(self, guild_id: int, message_id: int) -> int:
-        row = self.db.fetchone(
-            "SELECT stars FROM starboard_entries WHERE guild_id = ? AND message_id = ?",
-            (guild_id, message_id),
-        )
-        return row["stars"] if row else 0
+    def is_eligible(self, message, cfg: dict) -> bool:
+        if message.author.bot and not cfg["include_bot_messages"]:
+            return False
+        if message.pinned and cfg["exclude_pinned"]:
+            return False
+        return True
 
-    async def forward_to_starboard(self, message: discord.Message, stars: int):
-        guild_id = message.guild.id
-        cfg = self.get_starboard_config(guild_id)
-        if cfg is None:
-            return
+    # ── Rendu ────────────────────────────────────────────────────────────────
 
-        channel = message.guild.get_channel(cfg["channel_id"])
-        if channel is None:
-            self.set_starboard_channel(guild_id, 0)
-            return
-
-        emoji = cfg["emoji"]
-        min_stars = cfg["min_stars"]
-        include_bot = cfg["include_bot_messages"]
-        exclude_pinned = cfg["exclude_pinned"]
-
-        if not include_bot and message.author.bot:
-            return
-        if exclude_pinned and message.pinned:
-            return
-        if stars < min_stars:
-            return
-
-        existing = self.get_starboard_message_config(guild_id, message.id)
-        if existing and existing["forwarded_message_id"]:
-            try:
-                forwarded = await message.guild.get_channel(
-                    int(existing["forwarded_message_id"])
-                ).fetch_message(int(existing["forwarded_message_id"]))
-                if forwarded is None:
-                    await self._create_starboard_entry(message, channel, stars)
-            except (discord.NotFound, discord.HTTPException):
-                await self._create_starboard_entry(message, channel, stars)
-            return
-
-        await self._create_starboard_entry(message, channel, stars)
-
-    async def _create_starboard_entry(self, message: discord.Message, channel: discord.TextChannel, stars: int):
-        existing = self.get_starboard_message_config(message.guild.id, message.id)
-        if existing and existing["forwarded_message_id"]:
-            try:
-                old_msg = await channel.fetch_message(int(existing["forwarded_message_id"]))
-                if old_msg:
-                    await old_msg.delete()
-            except (discord.NotFound, discord.HTTPException):
-                pass
-            self.db.execute(
-                "DELETE FROM starboard_entries WHERE guild_id = ? AND message_id = ?",
-                (message.guild.id, message.id),
-            )
-
+    def build_embed(self, message, stars: int, emoji: str):
         embed = discord.Embed(
-            title=f"{STARBOARD_EMOJI} Starboard",
-            description=f"Message de {message.author.mention}",
+            description=(message.content or "")[:3500],
             color=discord.Color.gold(),
             timestamp=message.created_at,
         )
         embed.set_author(name=message.author.display_name, icon_url=message.author.display_avatar.url)
-        if message.content:
-            embed.description += f"> {message.content[:1000]}"
-        if message.attachments:
-            for att in message.attachments[:1]:
-                embed.set_image(url=att.proxy_url)
-        embed.set_footer(text=f"{stars}★ · {message.guild.name}")
+        embed.add_field(name="Source", value=f"[Aller au message]({message.jump_url})", inline=False)
+        for attachment in message.attachments[:1]:
+            embed.set_image(url=attachment.proxy_url)
+        embed.set_footer(text=f"{emoji} {stars} · #{getattr(message.channel, 'name', '?')}")
+        return embed
 
+    async def _fetch_forwarded(self, channel, entry):
+        if not entry or not entry["forwarded_message_id"]:
+            return None
         try:
-            await message.add_reaction(STARBOARD_EMOJI)
+            return await channel.fetch_message(int(entry["forwarded_message_id"]))
+        except discord.NotFound:
+            return None
+        # Other HTTP errors propagate: treating them as "missing" would post a duplicate.
+
+
+    async def sync_message(self, message, cfg: dict):
+        """Cree, met a jour ou retire l'entree starboard du message."""
+        # One lock per message, so concurrent reactions cannot post it twice.
+        # The entry holds [lock, users] and is dropped once nobody uses it.
+        key = (message.guild.id, message.id)
+        slot = self._sync_locks.setdefault(key, [asyncio.Lock(), 0])
+        slot[1] += 1
+        try:
+            async with slot[0]:
+                await self._sync_message_locked(message, cfg)
+        finally:
+            slot[1] -= 1
+            if slot[1] == 0:
+                self._sync_locks.pop(key, None)
+
+    async def _sync_message_locked(self, message, cfg: dict):
+        guild_id = message.guild.id
+        board = message.guild.get_channel(cfg["channel_id"]) if cfg["channel_id"] else None
+        if board is None or message.channel.id == board.id:
+            return
+        stars = count_stars(message, cfg["emoji"])
+        entry = self.get_entry(guild_id, message.id)
+        forwarded = await self._fetch_forwarded(board, entry)
+
+        if stars >= cfg["min_stars"] and self.is_eligible(message, cfg):
+            embed = self.build_embed(message, stars, cfg["emoji"])
+            if forwarded is not None:
+                await forwarded.edit(embed=embed)
+            else:
+                forwarded = await board.send(embed=embed)
+            self.save_entry(guild_id, message.id, stars, forwarded.id)
+            return
+
+        if forwarded is not None:
+            try:
+                await forwarded.delete()
+            except (discord.NotFound, discord.HTTPException):
+                pass
+        if entry is not None:
+            self.delete_entry(guild_id, message.id)
+
+    async def _handle_reaction(self, payload):
+        if payload.guild_id is None or payload.user_id == self.bot.user.id:
+            return
+        cfg = self.get_starboard_config(payload.guild_id)
+        if cfg is None or not cfg["channel_id"] or str(payload.emoji) != cfg["emoji"]:
+            return
+        guild = self.bot.get_guild(payload.guild_id)
+        if guild is None:
+            return
+        channel = guild.get_channel(payload.channel_id) or guild.get_thread(payload.channel_id)
+        if channel is None:
+            return
+        try:
+            message = await channel.fetch_message(payload.message_id)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            return
+        try:
+            await self.sync_message(message, cfg)
         except (discord.Forbidden, discord.HTTPException):
             pass
 
-        forwarded = await channel.send(embed=embed)
-        self.db.execute(
-            "INSERT INTO starboard_entries (guild_id, message_id, source_message_id, stars, forwarded_message_id) "
-            "VALUES (?, ?, ?, ?, ?) "
-            "ON CONFLICT(guild_id, message_id) DO UPDATE SET "
-            "stars=excluded.stars, forwarded_message_id=excluded.forwarded_message_id",
-            (message.guild.id, message.id, message.id, stars, forwarded.id),
-        )
-
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload):
-        if payload.user_id == self.bot.user.id:
-            return
-        if str(payload.emoji) != STARBOARD_EMOJI:
-            return
-
-        guild = self.bot.get_guild(payload.guild_id)
-        if guild is None:
-            return
-
-        message = await payload.message.channel.fetch_message(payload.message_id)
-        if message is None:
-            return
-
-        stars = self.add_star_to_message(guild.id, payload.message_id, payload.user_id)
-        await self.forward_to_starboard(message, stars)
+        await self._handle_reaction(payload)
 
     @commands.Cog.listener()
     async def on_raw_reaction_remove(self, payload):
-        if str(payload.emoji) != STARBOARD_EMOJI:
-            return
+        await self._handle_reaction(payload)
 
-        guild = self.bot.get_guild(payload.guild_id)
-        if guild is None:
-            return
-
-        self.remove_star_from_message(guild.id, payload.message_id)
-
-        message = await guild.get_channel(payload.channel_id).fetch_message(payload.message_id)
-        if message is None:
-            return
-
-        stars = self.get_message_stars(guild.id, payload.message_id)
-        cfg = self.get_starboard_config(guild.id)
-        if cfg is None:
-            return
-
-        if stars < cfg["min_stars"]:
-            existing = self.get_starboard_message_config(guild.id, payload.message_id)
-            if existing and existing["forwarded_message_id"]:
-                try:
-                    channel = guild.get_channel(cfg["channel_id"])
-                    if channel:
-                        old_msg = await channel.fetch_message(int(existing["forwarded_message_id"]))
-                        if old_msg:
-                            await old_msg.delete()
-                except (discord.NotFound, discord.HTTPException):
-                    pass
-                self.db.execute(
-                    "DELETE FROM starboard_entries WHERE guild_id = ? AND message_id = ?",
-                    (guild.id, payload.message_id),
-                )
-        else:
-            existing = self.get_starboard_message_config(guild.id, payload.message_id)
-            if existing and existing["forwarded_message_id"]:
-                try:
-                    channel = guild.get_channel(cfg["channel_id"])
-                    if channel:
-                        old_msg = await channel.fetch_message(int(existing["forwarded_message_id"]))
-                        if old_msg:
-                            old_footer = old_msg.embeds[0].footer.text if old_msg.embeds else ""
-                            new_embed = discord.Embed(
-                                title=f"{STARBOARD_EMOJI} Starboard",
-                                description=f"Message de {message.author.mention}",
-                                color=discord.Color.gold(),
-                                timestamp=message.created_at,
-                            )
-                            new_embed.set_author(
-                                name=message.author.display_name,
-                                icon_url=message.author.display_avatar.url,
-                            )
-                            if message.content:
-                                new_embed.description += f"> {message.content[:1000]}"
-                            new_embed.set_footer(text=f"{stars}★ · {message.guild.name}")
-                            await old_msg.edit(embed=new_embed)
-                except (discord.NotFound, discord.HTTPException):
-                    pass
+    # ── Commandes ────────────────────────────────────────────────────────────
 
     @commands.command()
     async def starboard(self, ctx, *, arg: str = None):
-        if arg is None:
-            cfg = self.get_starboard_config(ctx.guild.id)
+        """Configure le starboard : `#salon`, `emoji <e>`, `seuil <n>`, `bots on|off`, `epingles on|off`."""
+        cfg = self.get_starboard_config(ctx.guild.id)
+        if not arg:
             if cfg is None:
                 return await ctx.send(
-                    "Aucune configuration starboard pour ce serveur. Utilisez `,starboard #channel` pour en définir un."
+                    "Aucune configuration starboard pour ce serveur. "
+                    "Utilisez `,starboard #salon` pour en définir un."
                 )
+            salon = f"<#{cfg['channel_id']}>" if cfg["channel_id"] else "aucun"
             return await ctx.send(
-                f"Configuration starboard :\n"
-                f"- Canal : <#{cfg['channel_id']}>\n"
+                "Configuration starboard :\n"
+                f"- Salon : {salon}\n"
                 f"- Emoji : {cfg['emoji']}\n"
-                f"- Seuil : {cfg['min_stars']}★\n"
-                f"- Inclure messages bots : {'Oui' if cfg['include_bot_messages'] else 'Non'}\n"
-                f"- Exclure messages épinglés : {'Oui' if cfg['exclude_pinned'] else 'Non'}\n"
+                f"- Seuil : {cfg['min_stars']}\n"
+                f"- Inclure les messages de bots : {'Oui' if cfg['include_bot_messages'] else 'Non'}\n"
+                f"- Exclure les messages épinglés : {'Oui' if cfg['exclude_pinned'] else 'Non'}"
             )
 
         args = arg.split()
-        if args[0] == "#" or args[0].startswith("<#"):
-            channel = None
-            for channel in ctx.guild.channels:
-                if f"<#{channel.id}>" == args[0] or channel.mention == args[0]:
-                    break
-            if channel is None:
-                return await ctx.send("Canal introuvable.")
-            self.set_starboard_channel(ctx.guild.id, channel.id)
+        key = args[0].lower()
+
+        if ctx.message.channel_mentions:
+            channel = ctx.message.channel_mentions[0]
+            self.update_starboard_config(ctx.guild.id, channel_id=channel.id)
             return await ctx.send(f"✅ Salon de starboard défini sur {channel.mention}")
 
-        if args[0] == "emoji" and len(args) >= 2:
-            emoji = args[1]
-            self.set_starboard_channel(ctx.guild.id, cfg["channel_id"] if cfg else 0, emoji=emoji)
-            return await ctx.send(f"✅ Emoji starboard défini sur {emoji}")
+        if key == "emoji" and len(args) >= 2:
+            self.update_starboard_config(ctx.guild.id, emoji=args[1])
+            return await ctx.send(f"✅ Emoji starboard défini sur {args[1]}")
 
-        if args[0] == "seuil" and len(args) >= 2:
+        if key == "seuil" and len(args) >= 2:
             try:
                 min_stars = int(args[1])
             except ValueError:
-                return await ctx.send("Le seuil doit être un nombre.")
-            self.set_starboard_channel(
-                ctx.guild.id, cfg["channel_id"] if cfg else 0, min_stars=min_stars
-            )
-            return await ctx.send(f"✅ Seuil starboard défini sur {min_stars}★")
+                return await ctx.send("Le seuil doit être un nombre entier.")
+            if min_stars < 1:
+                return await ctx.send("Le seuil doit être au moins 1.")
+            self.update_starboard_config(ctx.guild.id, min_stars=min_stars)
+            return await ctx.send(f"✅ Seuil starboard défini sur {min_stars}")
 
-        if args[0] == "bots":
-            include = args[1].lower() == "on" if len(args) >= 2 else True
-            self.set_starboard_channel(
-                ctx.guild.id,
-                cfg["channel_id"] if cfg else 0,
-                include_bot_messages=1 if include else 0,
-            )
-            status = "activé" if include else "désactivé"
-            return await ctx.send(f"✅ Inclusion des messages bots {status}")
+        if key in ("bots", "epingles") and len(args) >= 2:
+            value = parse_on_off(args[1])
+            if value is None:
+                return await ctx.send("Valeur attendue : `on` ou `off`.")
+            field = "include_bot_messages" if key == "bots" else "exclude_pinned"
+            self.update_starboard_config(ctx.guild.id, **{field: int(value)})
+            label = "Inclusion des messages de bots" if key == "bots" else "Exclusion des messages épinglés"
+            return await ctx.send(f"✅ {label} {'activée' if value else 'désactivée'}")
 
-        if args[0] == "epingles":
-            exclude = args[1].lower() == "on" if len(args) >= 2 else True
-            self.set_starboard_channel(
-                ctx.guild.id,
-                cfg["channel_id"] if cfg else 0,
-                exclude_pinned=1 if exclude else 0,
-            )
-            status = "activé" if exclude else "désactivé"
-            return await ctx.send(f"✅ Exclusion des messages épinglés {status}")
+        await ctx.send(
+            "Usage : `,starboard #salon` · `,starboard emoji ⭐` · `,starboard seuil 5` · "
+            "`,starboard bots on|off` · `,starboard epingles on|off`"
+        )
 
     @commands.command()
     async def starboardclear(self, ctx):
@@ -322,35 +270,6 @@ class cmdstarboard(commands.Cog):
         self.db.execute("DELETE FROM starboard_config WHERE guild_id = ?", (ctx.guild.id,))
         await ctx.send("✅ Configuration starboard réinitialisée.")
 
-    async def _process_loop(self):
-        await self.bot.wait_until_ready()
-        while True:
-            try:
-                await self._process_starboard_queue()
-            except Exception:
-                pass
-            await asyncio.sleep(15)
 
-    async def _process_starboard_queue(self):
-        rows = self.db.fetchall("SELECT id, guild_id, message_id FROM starboard_entries")
-        for row in rows:
-            try:
-                guild = self.bot.get_guild(row["guild_id"])
-                if guild is None:
-                    self.db.execute("DELETE FROM starboard_entries WHERE id = ?", (row["id"],))
-                    continue
-                msg = await guild.fetch_message(row["message_id"])
-                if msg is None:
-                    self.db.execute("DELETE FROM starboard_entries WHERE id = ?", (row["id"],))
-            except (discord.NotFound, discord.HTTPException):
-                self.db.execute("DELETE FROM starboard_entries WHERE id = ?", (row["id"],))
-
-    def setup_process_task(self):
-        if self._process_task is None or self._process_task.done():
-            self._process_task = asyncio.create_task(self._process_loop())
-
-
-def setup(bot, db):
-    cog = cmdstarboard(bot, db)
-    cog.setup_process_task()
-    bot.add_cog(cog)
+async def setup(bot, db):
+    await bot.add_cog(cmdstarboard(bot, db))

@@ -250,7 +250,7 @@ class cmdhelp(commands.Cog):
             }
 
         categories = {}
-        for cog_name, cog in self.bot.cogs.items():
+        for cog_name in self.bot.cogs:
             key = self._normalize(cog_name)
             if key == 'help':
                 continue
