@@ -24,6 +24,7 @@ Bot Discord francophone tout-en-un : modération, économie/travail, mini-jeux, 
 - [Commandes](#commandes)
 - [Développement](#développement)
 - [Licence](#licence)
+- [État du projet](#état-du-projet)
 
 ## Fonctionnalités
 
@@ -212,6 +213,12 @@ pytest -q                                                             # suite de
 ```
 
 Les cogs vivent dans [cogs/](cogs/) et la base SQLite / ses migrations dans [data/](data/) ; `main.py` reste à la racine. Voir [CLAUDE.md](CLAUDE.md) pour le détail de l'architecture (cogs, persistance SQLite, gate admin, diagnostics).
+
+## État du projet
+
+Version actuelle — les modules décrits ci-dessus sont livrés.
+Aucun ticket fonctionnel ouvert ; les mises à jour de dépendances sont automatisées par Renovate.
+Conformément à la section Versioning, la version déployée reste identifiée par le hash du commit.
 
 ## Licence
 
