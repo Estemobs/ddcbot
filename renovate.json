@@ -32,6 +32,16 @@
       "enabled": false
     },
     {
+      "description": "numpy (disabled above) has no wheels for Python 3.15 yet: the image build fails on it",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "allowedVersions": "<3.15"
+    },
+    {
       "description": "fastapi 0.165 is incompatible with opentelemetry-api 1.46 (get_logger signature)",
       "matchPackageNames": [
         "opentelemetry-api"
