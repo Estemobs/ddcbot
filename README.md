@@ -212,7 +212,7 @@ python -m compileall -q .                                            # vérifica
 pytest -q                                                             # suite de tests
 ```
 
-Les cogs vivent dans [cogs/](cogs/) et la base SQLite / ses migrations dans [data/](data/) ; `main.py` reste à la racine. Voir [CLAUDE.md](CLAUDE.md) pour le détail de l'architecture (cogs, persistance SQLite, gate admin, diagnostics).
+Les cogs vivent dans [cogs/](cogs/) et la base SQLite / ses migrations dans [data/](data/) ; `main.py` reste à la racine. Voir [docs/architecture.md](docs/architecture.md) pour le détail de l'architecture (cogs, persistance SQLite, gate admin, diagnostics).
 
 ## État du projet
 

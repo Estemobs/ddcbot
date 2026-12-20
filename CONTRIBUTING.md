@@ -22,7 +22,7 @@ pytest -q
 ## Architecture
 
 - Les cogs vivent dans `cogs/`, la base SQLite et ses migrations dans `data/`, `main.py` reste à la racine.
-- Voir `CLAUDE.md` pour le détail de l'architecture (cogs, persistance SQLite, gate admin, diagnostics).
+- Voir `docs/architecture.md` pour le détail de l'architecture (cogs, persistance SQLite, gate admin, diagnostics).
 
 ## Pull requests
 
