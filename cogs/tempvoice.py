@@ -80,7 +80,31 @@ class cmdtempvoice(commands.Cog):
         name = name.replace("{count}", str(count))
         return name[:100] or "Salon temporaire"
 
+    async def _delete(self, channel):
+        try:
+            await channel.delete(reason="Salon temporaire vide")
+        except discord.NotFound:
+            pass
+        except (discord.Forbidden, discord.HTTPException) as exc:
+            # Still registered: the next start tries again
+            print(f"[DEBUG] Salon temporaire {channel.id} non supprime: {exc}")
+            return
+        self.forget(channel.id)
+
     # --- evenements ---
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        """Supprime les salons qui se sont vides pendant que le bot etait arrete."""
+        for guild in self.bot.guilds:
+            if guild.unavailable:  # its channels are unknown, not deleted
+                continue
+            for entry in self.list_channels(guild.id):
+                channel = guild.get_channel(entry["channel_id"])
+                if channel is None:
+                    self.forget(entry["channel_id"])
+                elif not channel.voice_states:  # unlike members, needs no member cache
+                    await self._delete(channel)
 
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
@@ -92,11 +116,7 @@ class cmdtempvoice(commands.Cog):
         # Un salon temporaire qui se vide est supprime.
         if before.channel is not None and before.channel.id != (after.channel.id if after.channel else None):
             if self.is_temp(before.channel.id) and not before.channel.members:
-                try:
-                    await before.channel.delete(reason="Salon temporaire vide")
-                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                    pass
-                self.forget(before.channel.id)
+                await self._delete(before.channel)
 
         if not cfg["enabled"] or not cfg["hub_channel_id"]:
             return
@@ -112,10 +132,14 @@ class cmdtempvoice(commands.Cog):
                 user_limit=cfg["user_limit"] or None,
                 reason=f"Salon temporaire pour {member}",
             )
-            await member.move_to(channel)
         except (discord.Forbidden, discord.HTTPException):
             return
         self.register(channel.id, guild.id, member.id)
+        try:
+            await member.move_to(channel)
+        except (discord.Forbidden, discord.HTTPException):
+            # The member left meanwhile: nobody will ever empty this channel
+            await self._delete(channel)
 
     # --- commandes ---
 

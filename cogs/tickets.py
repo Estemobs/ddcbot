@@ -224,6 +224,15 @@ class cmdtickets(commands.Cog):
         except Exception as exc:
             print(f"[DEBUG] Vues tickets non reenregistrees: {exc}")
 
+    @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel):
+        # Deleted by hand: an open ticket would count against its author for ever
+        self.db.execute(
+            "UPDATE tickets SET status = 'closed', closed_at = ? "
+            "WHERE channel_id = ? AND status = 'open'",
+            (time.time(), channel.id),
+        )
+
     @commands.command()
     async def ticketpanel(self, ctx, channel: discord.TextChannel = None):
         """Publie le panneau que les membres cliquent pour ouvrir un ticket."""
