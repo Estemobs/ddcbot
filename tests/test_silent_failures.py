@@ -119,6 +119,15 @@ class TestTranslate(unittest.IsolatedAsyncioTestCase):
         interaction.followup.send.assert_awaited_once()
 
 
+class TestSteam(unittest.IsolatedAsyncioTestCase):
+    async def test_a_slow_steam_is_not_an_unexpected_error(self):
+        from cogs.steam import cmdsteam
+        cog = cmdsteam(MagicMock(), _db())
+        cog._http = AsyncMock(return_value=MagicMock(get=MagicMock(side_effect=TimeoutError())))
+        self.assertIsNone(await cog.resolve_vanity("someone"))
+        self.assertEqual(await cog.fetch_inventory("1"), [])
+
+
 class TestReminders(unittest.IsolatedAsyncioTestCase):
     async def test_member_out_of_cache_still_gets_the_reminder(self):
         from cogs.utility import cmdutility

@@ -85,7 +85,7 @@ class cmdsteam(commands.Cog):
                 if resp.status != 200:
                     return None
                 body = await resp.text()
-        except aiohttp.ClientError:
+        except (aiohttp.ClientError, TimeoutError):
             return None
         match = STEAM_ID64_RE.search(body)
         return match.group(1) if match else None
@@ -101,7 +101,7 @@ class cmdsteam(commands.Cog):
                 if resp.status != 200:
                     return []
                 data = await resp.json(content_type=None)
-        except (aiohttp.ClientError, ValueError):
+        except (aiohttp.ClientError, ValueError, TimeoutError):
             return []
         if not isinstance(data, dict):
             return []
