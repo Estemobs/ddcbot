@@ -1,7 +1,10 @@
 import asyncio
 import discord
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
+from urllib.parse import quote
+
+import aiohttp
 from discord.ext import commands
 
 from http_utils import get_bytes, get_json
@@ -75,11 +78,15 @@ class cmdrss(commands.Cog):
         return list(compacted.values())
 
     async def _get_next_episode(self, show_name, user_id, after_date=None):
-        show_url = f'https://api.tvmaze.com/singlesearch/shows?q={show_name}&embed=episodes'
+        """Prochain episode, None s'il n'y en a pas. Leve une exception si TVmaze
+        ne repond pas : ce n'est pas la fin de la serie."""
+        show_url = f'https://api.tvmaze.com/singlesearch/shows?q={quote(show_name, safe="")}&embed=episodes'
         try:
             show_data = await get_json(show_url)
-        except Exception:
-            return None
+        except aiohttp.ClientResponseError as exc:
+            if exc.status == 404:
+                return None
+            raise
 
         episodes = show_data.get('_embedded', {}).get('episodes', [])
         if after_date is None:
@@ -138,11 +145,24 @@ class cmdrss(commands.Cog):
                 now = datetime.now()
                 if airdate <= now:
                     user_id = notification["user_id"]
-                    if airdate.date() >= now.date():
+                    # An episode airing today is announced now: look past it, else it
+                    # is found again and announced every hour until midnight
+                    yesterday = now.date() - timedelta(days=1)
+                    after_date = max(airdate.date(), yesterday)
+                    try:
+                        next_notification = await self._get_next_episode(
+                            show_name, user_id, after_date=after_date
+                        )
+                    except Exception as exc:
+                        # Nothing is sent nor deleted: the next round tries again
+                        print(f"[DEBUG] TVmaze injoignable pour {show_name}: {exc}")
+                        continue
+
+                    # Yesterday's is still pending when TVmaze was down until midnight
+                    if airdate.date() >= yesterday:
                         message = f"Un nouvel épisode de {show_name} (S{season}E{number}) est maintenant disponible ! <@{user_id}>"
                         notifications_to_send.setdefault(user_id, []).append(message)
 
-                    next_notification = await self._get_next_episode(show_name, user_id)
                     if next_notification:
                         self.update_notification(
                             notification["id"],
@@ -163,7 +183,10 @@ class cmdrss(commands.Cog):
 
     async def _notification_loop(self):
         while True:
-            await self.check_notifications()
+            try:
+                await self.check_notifications()
+            except Exception as exc:
+                print(f"[DEBUG] Erreur boucle des sorties: {exc}")
             await asyncio.sleep(3600)
 
     @commands.Cog.listener()
@@ -180,7 +203,7 @@ class cmdrss(commands.Cog):
         show_name = msg.content
 
         # search for show
-        search_url = f'https://api.tvmaze.com/search/shows?q={show_name}'
+        search_url = f'https://api.tvmaze.com/search/shows?q={quote(show_name, safe="")}'
         try:
             search_results = await get_json(search_url)
         except Exception:
@@ -229,7 +252,7 @@ class cmdrss(commands.Cog):
         show_name = selected_option[0]
 
         # find show by name
-        show_url = f'https://api.tvmaze.com/singlesearch/shows?q={show_name}&embed=episodes'
+        show_url = f'https://api.tvmaze.com/singlesearch/shows?q={quote(show_name, safe="")}&embed=episodes'
         try:
             show_data = await get_json(show_url)
         except Exception:
@@ -267,7 +290,11 @@ class cmdrss(commands.Cog):
         if no_episodes:
             await ctx.send("Aucun épisode à venir.")
 
-        next_episode = await self._get_next_episode(show_name, ctx.author.id)
+        try:
+            next_episode = await self._get_next_episode(show_name, ctx.author.id)
+        except Exception:
+            await ctx.send("Impossible de récupérer les épisodes. Réessayez plus tard.")
+            return
         async with self.notification_lock:
             self.delete_user_notifications_for_show(ctx.author.id, show_name)
             if next_episode:

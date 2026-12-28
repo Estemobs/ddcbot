@@ -90,14 +90,18 @@ class cmdsocialalerts(commands.Cog):
 
     def add_feed(self, guild_id: int, kind: str, target: str, channel_id: int,
                  label: str = "", mention: str = "") -> int:
-        cur = self.db.execute(
+        self.db.execute(
             "INSERT INTO social_feeds (guild_id, kind, target, label, channel_id, mention) "
             "VALUES (?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(guild_id, kind, target) DO UPDATE SET "
-            "channel_id=excluded.channel_id, label=excluded.label, enabled=1",
+            "channel_id=excluded.channel_id, label=excluded.label, enabled=1, failures=0",
             (guild_id, kind, target, label, channel_id, mention),
         )
-        return cur.lastrowid
+        # lastrowid is another row's id when the conflict clause updated a row
+        return self.db.fetchone(
+            "SELECT id FROM social_feeds WHERE guild_id = ? AND kind = ? AND target = ?",
+            (guild_id, kind, target),
+        )["id"]
 
     def remove_feed(self, feed_id: int, guild_id: int) -> bool:
         cur = self.db.execute(
@@ -118,22 +122,25 @@ class cmdsocialalerts(commands.Cog):
 
     # --- recuperation ---
 
-    async def fetch_items(self, feed: dict) -> list:
-        """Elements de la source, du plus recent au plus ancien. [] si echec."""
+    async def fetch_items(self, feed: dict):
+        """Elements de la source, du plus recent au plus ancien. None si echec,
+        [] si la source repond sans rien publier (chaine Kick hors ligne)."""
         session = await self._http()
         url = feed_url(feed["kind"], feed["target"])
         try:
             async with session.get(url, timeout=20) as resp:
                 if resp.status != 200:
-                    return []
+                    return None
                 if feed["kind"] == "kick":
                     payload = await resp.json(content_type=None)
+                    if not isinstance(payload, dict) or "livestream" not in payload:
+                        return None
                     item = parse_kick(payload)
                     return [item] if item else []
                 body = await resp.text()
         except (aiohttp.ClientError, ValueError, asyncio.TimeoutError, UnicodeDecodeError):
-            return []
-        return parse_feed(body)
+            return None
+        return parse_feed(body) or None
 
     async def resolve_youtube(self, target: str):
         """Identifiant de chaine YouTube depuis un ID, une URL ou un @pseudo."""
@@ -182,7 +189,7 @@ class cmdsocialalerts(commands.Cog):
         """Verifie une source et annonce les nouveautes. Renvoie le nombre d'annonces."""
         items = await self.fetch_items(feed)
         now = time.time()
-        if not items:
+        if items is None:
             failures = feed["failures"] + 1
             # Une source durablement injoignable (chaine supprimee, flux mort)
             # est mise en veille plutot que reessayee indefiniment.
@@ -190,6 +197,11 @@ class cmdsocialalerts(commands.Cog):
                 feed["id"], failures=failures, last_check=now,
                 enabled=0 if failures >= MAX_FAILURES else feed["enabled"],
             )
+            return 0
+
+        if not items:
+            # Repere vide : la premiere publication sera nouvelle, donc annoncee
+            self.update_feed(feed["id"], last_uid=feed["last_uid"] or "", last_check=now, failures=0)
             return 0
 
         latest = items[0]
@@ -288,15 +300,19 @@ class cmdsocialalerts(commands.Cog):
                 target = target.lower().rstrip("/").rsplit("/", 1)[-1]
 
             feed_id = self.add_feed(ctx.guild.id, kind, target, channel.id, label)
-            feed = self.get_feed(feed_id) or self.db.fetchone(
-                "SELECT * FROM social_feeds WHERE guild_id = ? AND kind = ? AND target = ?",
-                (ctx.guild.id, kind, target),
-            )
-            items = await self.fetch_items(dict(feed))
-            if not items:
+            feed = self.get_feed(feed_id)
+            items = await self.fetch_items(feed)
+            if items is None:
                 await ctx.send(
                     f"⚠️ Source ajoutée (`#{feed['id']}`) mais rien n'a pu être lu pour le "
                     f"moment. Elle sera réessayée automatiquement."
+                )
+                return
+            if not items:
+                self.update_feed(feed["id"], last_uid=feed["last_uid"] or "", last_check=time.time())
+                await ctx.send(
+                    f"✅ `#{feed['id']}` **{label}** suivie dans {channel.mention}. "
+                    f"Hors ligne pour le moment : le prochain direct sera annoncé."
                 )
                 return
             self.update_feed(feed["id"], last_uid=items[0].uid, last_check=time.time())
@@ -323,8 +339,11 @@ class cmdsocialalerts(commands.Cog):
                 await ctx.send("❌ Cette alerte n'existe pas.")
                 return
             items = await self.fetch_items(feed)
-            if not items:
+            if items is None:
                 await ctx.send("❌ Rien n'a pu être lu depuis cette source.")
+                return
+            if not items:
+                await ctx.send("La source répond, mais aucun direct n'est en cours.")
                 return
             await ctx.send(embed=self.build_embed(feed, items[0]))
 

@@ -140,7 +140,7 @@ class CasinoEngine:
         slug = normalize_slug(slug)
         if not slug:
             raise CasinoError("Le nom du jeu ne peut pas etre vide.")
-        cur = self.db.execute(
+        self.db.execute(
             "INSERT INTO casino_games (guild_id, slug, display_name, kind, category, "
             "price, cooldown_seconds, description, config_json, access_json) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
@@ -154,8 +154,7 @@ class CasinoEngine:
              cooldown_seconds, description, json.dumps(config or {}),
              json.dumps(normalize_access(access))),
         )
-        if cur.lastrowid:
-            return cur.lastrowid
+        # Not lastrowid: it is another row's id when a game was updated
         return self.get_game(guild_id, slug)["id"]
 
     def update_game(self, game_id: int, **fields):
@@ -426,7 +425,7 @@ class CasinoEngine:
             raise CasinoError(f"Cible de quete inconnue : {target_kind}")
         if goal < 1:
             raise CasinoError("L'objectif doit valoir au moins 1.")
-        cur = self.db.execute(
+        self.db.execute(
             "INSERT INTO casino_quests (guild_id, name, description, target_kind, "
             "target_value, goal, reward_kind, reward_value, repeatable) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
@@ -437,7 +436,10 @@ class CasinoEngine:
             (guild_id, name, description, target_kind, target_value, goal,
              reward_kind, str(reward_value), int(repeatable)),
         )
-        return cur.lastrowid
+        # lastrowid is another row's id when the conflict clause updated a row
+        return self.db.fetchone(
+            "SELECT id FROM casino_quests WHERE guild_id = ? AND name = ?", (guild_id, name)
+        )["id"]
 
     def delete_quest(self, quest_id: int):
         self.db.execute("DELETE FROM casino_quest_claims WHERE quest_id = ?", (quest_id,))

@@ -1,7 +1,8 @@
 import sys
 import types
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from datetime import date, timedelta
+from unittest.mock import AsyncMock, MagicMock, patch
 
 
 def _install_discord_stubs():
@@ -112,13 +113,51 @@ class TestNotifRssCheckNotifications(unittest.IsolatedAsyncioTestCase):
 
         await cog.check_notifications()
 
-        cog._get_next_episode.assert_awaited_once_with("The Boys", 123)
+        yesterday = date.today() - timedelta(days=1)
+        cog._get_next_episode.assert_awaited_once_with("The Boys", 123, after_date=yesterday)
         remaining = cog.list_notifications()
         self.assertEqual(len(remaining), 1)
         self.assertEqual(remaining[0]["season"], 5)
         self.assertEqual(remaining[0]["number"], 9)
         self.assertEqual(remaining[0]["airdate"], "2026-06-01")
         user.send.assert_not_awaited()
+
+    async def test_episode_of_the_day_is_announced_once(self):
+        cog = _make_cog()
+        today = date.today()
+        user = MagicMock(send=AsyncMock())
+        cog.bot.fetch_user = AsyncMock(return_value=user)
+        cog.add_notification("Tom & Jerry", 1, 1, today.isoformat(), 123)
+        episodes = [
+            {"season": 1, "number": 1, "airdate": today.isoformat()},
+            {"season": 1, "number": 2, "airdate": (today + timedelta(days=7)).isoformat()},
+        ]
+        with patch("cogs.Notifrss.get_json", AsyncMock(return_value={"_embedded": {"episodes": episodes}})) as get:
+            await cog.check_notifications()
+            await cog.check_notifications()
+        self.assertIn("q=Tom%20%26%20Jerry&", get.await_args.args[0])
+        user.send.assert_awaited_once()
+        self.assertEqual([n["number"] for n in cog.list_notifications()], [2])
+
+    async def test_tvmaze_outage_keeps_the_subscription(self):
+        cog = _make_cog()
+        user = MagicMock(send=AsyncMock())
+        cog.bot.fetch_user = AsyncMock(return_value=user)
+        cog.add_notification("The Boys", 5, 1, date.today().isoformat(), 123)
+        with patch("cogs.Notifrss.get_json", AsyncMock(side_effect=OSError("down"))):
+            await cog.check_notifications()
+        self.assertEqual(len(cog.list_notifications()), 1)
+        user.send.assert_not_awaited()
+
+    async def test_episode_missed_during_an_outage_is_announced_the_day_after(self):
+        cog = _make_cog()
+        user = MagicMock(send=AsyncMock())
+        cog.bot.fetch_user = AsyncMock(return_value=user)
+        cog.add_notification("The Boys", 5, 1, (date.today() - timedelta(days=1)).isoformat(), 123)
+        with patch("cogs.Notifrss.get_json", AsyncMock(return_value={"_embedded": {"episodes": []}})):
+            await cog.check_notifications()
+            await cog.check_notifications()
+        user.send.assert_awaited_once()
 
 
 if __name__ == "__main__":

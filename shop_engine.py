@@ -53,7 +53,7 @@ class ShopEngine:
             raise ShopError("Precisez ce que l'article donne.")
         if price < 0:
             raise ShopError("Le prix ne peut pas etre negatif.")
-        cur = self.db.execute(
+        self.db.execute(
             "INSERT INTO shop_items (guild_id, slug, display_name, description, kind, "
             "value, price, stock, per_user_limit, required_role_id, category) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
@@ -65,7 +65,10 @@ class ShopEngine:
             (guild_id, slug, display_name or slug, description, kind, str(value),
              price, stock, max(0, per_user_limit), required_role_id, category),
         )
-        return cur.lastrowid
+        # lastrowid is another row's id when the conflict clause updated a row
+        return self.db.fetchone(
+            "SELECT id FROM shop_items WHERE guild_id = ? AND slug = ?", (guild_id, slug)
+        )["id"]
 
     def update_item(self, item_id: int, **fields):
         allowed = {"display_name", "description", "kind", "value", "price", "stock",

@@ -100,7 +100,7 @@ class cmdachievements(commands.Cog):
             raise engine.AutomationError(f"Compteur inconnu : {metric}")
         if reward_kind not in engine.REWARD_KINDS:
             raise engine.AutomationError(f"Recompense inconnue : {reward_kind}")
-        cur = self.db.execute(
+        self.db.execute(
             "INSERT INTO achievements (guild_id, name, description, icon, metric, goal, "
             "reward_kind, reward_value) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(guild_id, name) DO UPDATE SET description=excluded.description, "
@@ -109,7 +109,10 @@ class cmdachievements(commands.Cog):
             (guild_id, name, description, icon, metric, max(1, goal),
              reward_kind, str(reward_value)),
         )
-        return cur.lastrowid
+        # lastrowid is another row's id when the conflict clause updated a row
+        return self.db.fetchone(
+            "SELECT id FROM achievements WHERE guild_id = ? AND name = ?", (guild_id, name)
+        )["id"]
 
     def delete_achievement(self, guild_id: int, name: str) -> bool:
         row = self.db.fetchone(
