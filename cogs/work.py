@@ -4,6 +4,8 @@ import time
 import random
 from discord.ext import commands
 
+from casino_engine import format_duration
+
 
 class cmdwork(commands.Cog):
     def __init__(self, bot, db):
@@ -112,17 +114,20 @@ class cmdwork(commands.Cog):
         if state is not None:
             time_since_last_worked = time.time() - state["last_worked"]
             if time_since_last_worked < settings["cooldown"]:
-                remaining_cooldown = round((settings["cooldown"] - time_since_last_worked) / 3600)
-                await ctx.send(f"Vous devez attendre encore {remaining_cooldown} heures avant de pouvoir travailler à nouveau.")
+                remaining = format_duration(settings["cooldown"] - time_since_last_worked)
+                await ctx.send(f"Vous devez attendre encore {remaining} avant de pouvoir travailler à nouveau.")
                 return
 
-        amount = random.randint(settings["min_amount"], settings["max_amount"])
+        # Stored as REAL, and randint refuses floats; the dashboard may invert them
+        low, high = sorted((int(settings["min_amount"]), int(settings["max_amount"])))
+        amount = random.randint(low, high)
 
         bonus_reward = 0
         if state is not None:
             tier_size = settings["reward_tiers"]
-            tier = min(state["work_count"] // tier_size, len(settings["rewards"]) - 1)
-            bonus_reward = settings["rewards"][tier]
+            if tier_size > 0 and settings["rewards"]:  # 0 tier means no bonus
+                tier = min(state["work_count"] // tier_size, len(settings["rewards"]) - 1)
+                bonus_reward = settings["rewards"][tier]
 
         self.add_balance(user_id, amount + bonus_reward)
         self.record_work(guild_id, user_id, time.time())

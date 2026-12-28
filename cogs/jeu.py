@@ -15,6 +15,7 @@ from casino_engine import (
     ACCESS_KINDS, CasinoEngine, CasinoError, Reward, describe_access,
     format_duration, normalize_access, normalize_slug,
 )
+from embed_utils import add_list
 from settings_fields import Field, FieldError, apply_field, describe_fields
 
 # Reglages d'un jeu, modifiables un par un depuis Discord. Memes champs et
@@ -339,6 +340,8 @@ class cmdjeu(commands.Cog):
                 await ctx.author.add_roles(role)
             except discord.Forbidden:
                 return f"le rôle **{role.name}** (permissions manquantes ⚠️)"
+            except discord.HTTPException:
+                return f"le rôle **{role.name}** (refusé par Discord ⚠️)"
             return f"le rôle **{role.name}**"
         if reward.kind == "ticket":
             self.engine.add_item(ctx.guild.id, ctx.author.id, reward.value, "ticket")
@@ -498,6 +501,9 @@ class cmdjeu(commands.Cog):
             ctx.guild.id, ctx.author.id, role_ids
         ):
             for _ in range(times):
+                # One by one, before paying: if a message fails below, the next game
+                # pays what is left and never the same reward twice.
+                self.engine.mark_claimed(quest["id"], ctx.author.id, 1)
                 granted = await self._grant(
                     ctx, Reward(quest["reward_kind"], quest["reward_value"]), style
                 )
@@ -505,7 +511,6 @@ class cmdjeu(commands.Cog):
                     f"🏆 Quête **{quest['name']}** accomplie ({progress}/{quest['goal']}) — "
                     f"vous recevez {granted} !"
                 )
-            self.engine.mark_claimed(quest["id"], ctx.author.id, times)
 
     # --- commandes joueur ---
 
@@ -538,7 +543,7 @@ class cmdjeu(commands.Cog):
                 if game["cooldown_seconds"]:
                     line += f" · 1× / {format_duration(game['cooldown_seconds'])}"
                 lines.append(line)
-            embed.add_field(name=str(category).capitalize(), value="\n".join(lines), inline=False)
+            add_list(embed, str(category).capitalize(), lines)
         embed.set_footer(
             text="Jouez avec ,<nom du jeu> · détails avec ,game <nom> · achats avec ,shop"
         )
@@ -577,7 +582,7 @@ class cmdjeu(commands.Cog):
             else:
                 lines.append(f"{label} — {lot['weight'] / total_weight * 100:.1f} %")
         if lines:
-            embed.add_field(name="Lots", value="\n".join(lines[:20]), inline=False)
+            add_list(embed, "Lots", lines[:20])
 
         remaining = self.engine.cooldown_remaining(ctx.guild.id, ctx.author.id, game)
         if remaining:
@@ -616,9 +621,9 @@ class cmdjeu(commands.Cog):
                       color=discord.Color.blurple())
         tickets = [f"🎟️ **{name}** × {n}" for (kind, name), n in items.items() if kind == "ticket"]
         objects = [f"📦 **{name}** × {n}" for (kind, name), n in items.items() if kind != "ticket"]
-        embed.add_field(name="Tickets", value="\n".join(tickets) or "Aucun", inline=False)
+        add_list(embed, "Tickets", tickets or ["Aucun"])
         if objects:
-            embed.add_field(name="Objets", value="\n".join(objects), inline=False)
+            add_list(embed, "Objets", objects)
         if counts:
             top = "\n".join(f"**{slug}** × {n}" for slug, n in list(counts.items())[:10])
             embed.add_field(name="Parties jouées", value=top, inline=False)
@@ -760,6 +765,14 @@ class cmdjeu(commands.Cog):
         self.engine.update_game(game["id"], **{GAME_FIELD_COLUMNS[key]: parsed})
         await ctx.send(f"✅ **{game['display_name']}** — `{key}` = **{parsed}**")
 
+    def _lot_exists(self, guild_id: int, lot_id: int) -> bool:
+        """Le lot appartient-il a un jeu de ce serveur (ou a un jeu commun) ?"""
+        return self.db.fetchone(
+            "SELECT 1 FROM casino_lots l JOIN casino_games g ON g.id = l.game_id "
+            "WHERE l.id = ? AND g.guild_id IN (?, 0)",
+            (lot_id, guild_id),
+        ) is not None
+
     @commands.command()
     async def lotedit(self, ctx, lot_id: int = None, field: str = None, *, value: str = None):
         """,lotedit <id du lot> <champ> <valeur> — identifiants visibles dans ,gamelots."""
@@ -768,12 +781,7 @@ class cmdjeu(commands.Cog):
                 "Usage : `,lotedit <id> <champ> <valeur>`\n" + describe_fields(LOT_FIELDS)
             )
             return
-        row = self.db.fetchone(
-            "SELECT l.id FROM casino_lots l JOIN casino_games g ON g.id = l.game_id "
-            "WHERE l.id = ? AND g.guild_id IN (?, 0)",
-            (lot_id, ctx.guild.id),
-        )
-        if row is None:
+        if not self._lot_exists(ctx.guild.id, lot_id):
             await ctx.send("❌ Ce lot n'existe pas sur ce serveur.")
             return
         try:
@@ -811,6 +819,9 @@ class cmdjeu(commands.Cog):
     @commands.command()
     async def rmlot(self, ctx, lot_id: int):
         """Supprime un lot par son identifiant (visible dans ,gamelots)."""
+        if not self._lot_exists(ctx.guild.id, lot_id):
+            await ctx.send("❌ Ce lot n'existe pas sur ce serveur.")
+            return
         self.engine.delete_lot(lot_id)
         await ctx.send("✅ Lot supprimé.")
 

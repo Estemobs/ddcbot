@@ -409,6 +409,11 @@ class cmdachievements(commands.Cog):
     @commands.Cog.listener()
     async def on_ready(self):
         for guild in self.bot.guilds:
+            # Members already in a voice channel: counted from now, not lost
+            for channel in guild.voice_channels:
+                for member in channel.members:
+                    if not member.bot:
+                        self._voice_since.setdefault((guild.id, member.id), time.time())
             try:
                 await self.refresh_welcome_panel(guild)
             except Exception as exc:

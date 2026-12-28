@@ -15,10 +15,13 @@ Commandes :
   ,shopstats
 """
 
+import asyncio
+
 import discord
 from discord.ext import commands
 
 from casino_engine import CasinoEngine, normalize_slug
+from embed_utils import add_list
 from settings_fields import Field, FieldError, apply_field, describe_fields
 from shop_engine import ShopEngine, ShopError, describe_item, stock_label
 
@@ -52,6 +55,7 @@ class cmdboutique(commands.Cog):
         self.db = db
         self.shop = ShopEngine(db)
         self.casino = CasinoEngine(db)
+        self._locks = {}
 
     def get_balance(self, user_id: int) -> float:
         row = self.db.fetchone("SELECT amount FROM balances WHERE user_id = ?", (user_id,))
@@ -111,10 +115,56 @@ class cmdboutique(commands.Cog):
                     already = self.shop.bought_by(ctx.guild.id, ctx.author.id, item["slug"])
                     line += f" · {already}/{item['per_user_limit']}"
                 lines.append(line + f"\n　{describe_item(item, role_names=names)}")
-            embed.add_field(name=str(category).capitalize(), value="\n".join(lines),
-                            inline=False)
+            add_list(embed, str(category).capitalize(), lines)
         embed.set_footer(text="Les jeux se lancent avec ,games puis ,<nom du jeu>")
         await ctx.send(embed=embed)
+
+    async def _purchase(self, ctx, slug: str, quantity: int):
+        """Encaisse et livre. Renvoie (article, total), ou None si l'achat est refuse."""
+        item = self.shop.get_item(ctx.guild.id, slug)
+        if item is None:
+            await ctx.send(f"❌ Aucun article `{slug}` en boutique. Voir `,shop`.")
+            return None
+
+        role = None
+        role_ids = [r.id for r in getattr(ctx.author, "roles", [])]
+        refusal = self.shop.check_purchase(
+            item, ctx.guild.id, ctx.author.id, quantity,
+            balance=self.get_balance(ctx.author.id), role_ids=role_ids,
+        )
+        if refusal is None and item["kind"] == "role":
+            role = ctx.guild.get_role(int(item["value"]))
+            if role is None:
+                refusal = "Le rôle vendu par cet article est introuvable."
+        if refusal:
+            await ctx.send(f"❌ {refusal}")
+            return None
+
+        # Paid before the delivery, so the money cannot be spent elsewhere while
+        # Discord answers; given back if the role is refused.
+        total = float(item["price"]) * quantity
+        self.add_balance(ctx.author.id, -total)
+        if role is not None:
+            try:
+                await ctx.author.add_roles(role, reason=f"Achat boutique : {item['slug']}")
+            except Exception as exc:  # network errors too: the money must come back
+                self.add_balance(ctx.author.id, total)
+                await ctx.send(
+                    "❌ Le bot n'a pas la permission d'attribuer ce rôle."
+                    if isinstance(exc, discord.Forbidden)
+                    else "❌ Discord a refusé d'attribuer ce rôle. Vous n'avez rien payé."
+                )
+                return None
+        else:
+            kind = "ticket" if item["kind"] == "ticket" else "item"
+            for _ in range(quantity):
+                self.casino.add_item(ctx.guild.id, ctx.author.id, item["value"], kind)
+
+        self.shop.record_purchase(ctx.guild.id, ctx.author.id, item, quantity)
+        self.db.log_transaction(
+            ctx.guild.id, ctx.author.id, -total, "shop", f"achat {item['slug']} x{quantity}"
+        )
+        return item, total
 
     @commands.command()
     async def buy(self, ctx, slug: str = None, quantity: int = 1):
@@ -122,42 +172,13 @@ class cmdboutique(commands.Cog):
         if slug is None:
             await ctx.send("Usage : `,buy <article> [quantité]` — voir `,shop`.")
             return
-        item = self.shop.get_item(ctx.guild.id, normalize_slug(slug))
-        if item is None:
-            await ctx.send(f"❌ Aucun article `{slug}` en boutique. Voir `,shop`.")
+        # One purchase at a time per server: delivering a role waits for Discord,
+        # and stock, limits and balance must not change hands meanwhile.
+        async with self._locks.setdefault(ctx.guild.id, asyncio.Lock()):
+            bought = await self._purchase(ctx, normalize_slug(slug), quantity)
+        if bought is None:
             return
-
-        role_ids = [role.id for role in getattr(ctx.author, "roles", [])]
-        refusal = self.shop.check_purchase(
-            item, ctx.guild.id, ctx.author.id, quantity,
-            balance=self.get_balance(ctx.author.id), role_ids=role_ids,
-        )
-        if refusal:
-            await ctx.send(f"❌ {refusal}")
-            return
-
-        # Livraison d'abord pour ce qui peut echouer cote Discord : inutile de
-        # debiter quelqu'un pour un role que le bot ne peut pas attribuer.
-        if item["kind"] == "role":
-            role = ctx.guild.get_role(int(item["value"]))
-            if role is None:
-                await ctx.send("❌ Le rôle vendu par cet article est introuvable.")
-                return
-            try:
-                await ctx.author.add_roles(role, reason=f"Achat boutique : {item['slug']}")
-            except discord.Forbidden:
-                await ctx.send("❌ Le bot n'a pas la permission d'attribuer ce rôle.")
-                return
-        else:
-            kind = "ticket" if item["kind"] == "ticket" else "item"
-            for _ in range(quantity):
-                self.casino.add_item(ctx.guild.id, ctx.author.id, item["value"], kind)
-
-        total = self.shop.record_purchase(ctx.guild.id, ctx.author.id, item, quantity)
-        self.add_balance(ctx.author.id, -total)
-        self.db.log_transaction(
-            ctx.guild.id, ctx.author.id, -total, "shop", f"achat {item['slug']} x{quantity}"
-        )
+        item, total = bought
 
         names = self.role_names(ctx.guild, [item])
         embed = discord.Embed(

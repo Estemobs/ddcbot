@@ -348,10 +348,6 @@ class cmdincome(commands.Cog):
             return
 
         member = ctx.author
-        if not self.has_account(member.id):
-            await ctx.send(f"{member.mention}, vous n'avez pas de compte. Utilisez la commande `,addmoney` pour en créer un.")
-            return
-
         current_time = time.time()
         collected_any = False
 
