@@ -20,6 +20,7 @@ import discord
 from discord.ext import commands
 
 import embed_builder
+from mentions import asked_by
 
 EMOJI_MENTION_RE = re.compile(r"<(a?):(\w+):(\d+)>")
 
@@ -126,7 +127,8 @@ class cmdembeds(commands.Cog):
                 return
             built, content = self.render(stored, ctx.guild, ctx.author)
             try:
-                message = await channel.send(content=content, embed=built)
+                message = await channel.send(content=content, embed=built,
+                                             allowed_mentions=asked_by(stored["content"]))
             except (discord.Forbidden, discord.HTTPException) as exc:
                 await ctx.send(f"❌ Envoi impossible : {exc}")
                 return

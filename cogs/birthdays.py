@@ -19,6 +19,8 @@ import re
 import discord
 from discord.ext import commands
 
+from mentions import asked_by
+
 DEFAULT_MESSAGE = "Joyeux anniversaire {user} ! 🎂"
 CHECK_INTERVAL_SECONDS = 1800  # la boucle verifie l'heure d'annonce toutes les 30 min
 
@@ -213,7 +215,7 @@ class cmdbirthdays(commands.Cog):
             message = message.replace("{age}", str(age) if age is not None else "")
             message = message.replace("{server}", guild.name)
             try:
-                await channel.send(message)
+                await channel.send(message, allowed_mentions=asked_by(cfg["message"]))
             except (discord.Forbidden, discord.HTTPException):
                 continue
             if role is not None:
