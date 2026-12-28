@@ -33,12 +33,17 @@ from cogs.i18n import t
 # ---------------------------------------------------------------------------
 
 _RCON_PACKET_TYPE_AUTH = 3
+_RCON_PACKET_TYPE_AUTH_RESPONSE = 2  # same number as EXECCOMMAND, other direction
 _RCON_PACKET_TYPE_EXECCOMMAND = 2
 _RCON_PACKET_TYPE_RESPONSE = 0
 
 
 class RCONError(Exception):
     """Erreur de connexion / authentification RCON."""
+
+
+class RCONConnectionLost(RCONError):
+    """Le serveur a ferme la connexion (arret, redemarrage)."""
 
 
 class RCONClient:
@@ -63,10 +68,18 @@ class RCONClient:
             raise RCONError(f"connexion impossible à {self.host}:{self.port}: {exc}") from exc
 
         self._request_id += 1
-        await self._send_packet(self._request_id, _RCON_PACKET_TYPE_AUTH, self.password)
-        response_id, packet_type, _payload = await self._read_packet()
+        try:
+            await self._send_packet(self._request_id, _RCON_PACKET_TYPE_AUTH, self.password)
+            response_id, packet_type, _payload = await self._read_packet()
+            if packet_type == _RCON_PACKET_TYPE_RESPONSE:
+                # Source servers send an empty response before the real one
+                response_id, packet_type, _payload = await self._read_packet()
+        except RCONError:
+            await self.close()
+            raise
 
-        if packet_type != _RCON_PACKET_TYPE_AUTH or response_id != self._request_id:
+        # A wrong password is answered with the id -1
+        if packet_type != _RCON_PACKET_TYPE_AUTH_RESPONSE or response_id != self._request_id:
             await self.close()
             raise RCONError("authentification RCON refusée")
 
@@ -75,15 +88,25 @@ class RCONClient:
             raise RCONError("RCON non connecté")
         body = payload.encode("utf-8") + b"\x00\x00"
         packet = struct.pack("<ii", request_id, packet_type) + body
-        self._writer.write(struct.pack("<i", len(packet)) + packet)
-        await self._writer.drain()
+        try:
+            self._writer.write(struct.pack("<i", len(packet)) + packet)
+            await self._writer.drain()
+        except OSError as exc:
+            raise RCONConnectionLost("connexion RCON perdue") from exc
 
     async def _read_packet(self) -> tuple[int, int, str]:
         if self._reader is None:
             raise RCONError("RCON non connecté")
-        header = await asyncio.wait_for(self._reader.readexactly(4), timeout=self.timeout)
-        length = struct.unpack("<i", header)[0]
-        body = await asyncio.wait_for(self._reader.readexactly(length), timeout=self.timeout)
+        try:
+            header = await asyncio.wait_for(self._reader.readexactly(4), timeout=self.timeout)
+            length = struct.unpack("<i", header)[0]
+            if not 10 <= length <= 65536:
+                raise RCONError("réponse RCON invalide")
+            body = await asyncio.wait_for(self._reader.readexactly(length), timeout=self.timeout)
+        except asyncio.TimeoutError as exc:
+            raise RCONError("le serveur RCON ne répond pas") from exc
+        except (OSError, asyncio.IncompleteReadError) as exc:
+            raise RCONConnectionLost("connexion RCON perdue") from exc
         request_id, packet_type = struct.unpack("<ii", body[:8])
         payload = body[8:-2].decode("utf-8", errors="replace")
         return request_id, packet_type, payload
@@ -98,7 +121,7 @@ class RCONClient:
             if packet_type == _RCON_PACKET_TYPE_RESPONSE and request_id == self._request_id:
                 output = payload
                 break
-            if packet_type == _RCON_PACKET_TYPE_AUTH and request_id == -1:
+            if packet_type == _RCON_PACKET_TYPE_AUTH_RESPONSE and request_id == -1:
                 raise RCONError("session RCON fermée par le serveur")
         return output
 
@@ -134,6 +157,8 @@ def sanitize_minecraft_input(text: str) -> str:
 # ---------------------------------------------------------------------------
 
 _LOG_LINE_RE = re.compile(r"<([^>]+)>\s*(.+)$")
+# What the bot itself said in the game, written back to the log by the server
+_OWN_LINE_RE = re.compile(r"^[^<]*\[(?:Rcon|Server)\] <")
 
 
 class cmdminecraft(commands.Cog):
@@ -142,6 +167,7 @@ class cmdminecraft(commands.Cog):
         self.db = db
         self._log_tasks: dict[int, asyncio.Task] = {}
         self._rcon_clients: dict[int, RCONClient] = {}
+        self._rcon_locks: dict[int, asyncio.Lock] = {}
 
     # --- configuration ---
 
@@ -209,12 +235,40 @@ class cmdminecraft(commands.Cog):
 
         client = self._rcon_clients.get(guild_id)
         if client is not None:
-            return client
+            if (client.host, client.port, client.password) == (host, int(port), password):
+                return client
+            await self._drop_rcon(guild_id)
 
         client = RCONClient(host, int(port), password)
         await client.connect()
         self._rcon_clients[guild_id] = client
         return client
+
+    async def _drop_rcon(self, guild_id: int) -> None:
+        client = self._rcon_clients.pop(guild_id, None)
+        if client is not None:
+            await client.close()
+
+    async def _send_via_rcon(self, guild_id: int, command: str) -> None:
+        # One exchange at a time: two answers read together would be mixed up
+        async with self._rcon_locks.setdefault(guild_id, asyncio.Lock()):
+            reused = guild_id in self._rcon_clients
+            try:
+                await (await self._get_rcon(guild_id)).command(command)
+            except RCONConnectionLost:
+                await self._drop_rcon(guild_id)
+                if not reused:
+                    raise
+                # Minecraft restarted since the last message: connect again, once.
+                # If it stopped between the command and its answer, "say" may show twice.
+                try:
+                    await (await self._get_rcon(guild_id)).command(command)
+                except RCONError:
+                    await self._drop_rcon(guild_id)
+                    raise
+            except RCONError:
+                await self._drop_rcon(guild_id)
+                raise
 
     async def _send_via_tmux(self, guild_id: int, text: str) -> None:
         """Envoie via `tmux send-keys`. Exige que le bot tourne sur la machine du
@@ -247,8 +301,7 @@ class cmdminecraft(commands.Cog):
 
         if method == "rcon":
             try:
-                client = await self._get_rcon(guild_id)
-                await client.command(f"say {text}")
+                await self._send_via_rcon(guild_id, f"say {text}")
                 return "rcon"
             except RCONError as exc:
                 raise RuntimeError(str(exc)) from exc
@@ -287,13 +340,20 @@ class cmdminecraft(commands.Cog):
                     break
                 text = line.decode("utf-8", errors="replace").strip()
                 match = _LOG_LINE_RE.search(text)
-                if not match:
+                if not match or _OWN_LINE_RE.search(text):
                     continue
                 username, message = match.groups()
                 channel = self.bot.get_channel(channel_id)
                 if channel is None:
                     continue
-                await channel.send(f"**{username}** : {message}")
+                try:
+                    # A player must not be able to ping the whole Discord server
+                    await channel.send(
+                        f"**{username}** : {message}"[:2000],
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                except (discord.Forbidden, discord.HTTPException) as exc:
+                    print(f"[minecraft] message non relaye vers Discord : {exc}")
         except asyncio.CancelledError:
             pass
         finally:
@@ -320,6 +380,19 @@ class cmdminecraft(commands.Cog):
         for guild_id in list(self._log_tasks):
             self._stop_reader(guild_id)
 
+    def _apply_config(self, guild_id: int) -> None:
+        """Relance le lecteur de log avec les reglages actuels."""
+        self._stop_reader(guild_id)
+        if self.get_config(guild_id).get("enabled"):
+            self._start_reader(guild_id)
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        """Relance les ponts actives : ils ne survivent pas a un redemarrage du bot."""
+        for guild in self.bot.guilds:
+            if self.get_config(guild.id).get("enabled"):
+                self._start_reader(guild.id)
+
     # --- commandes ---
 
     @commands.command()
@@ -333,7 +406,7 @@ class cmdminecraft(commands.Cog):
             cfg = {**cfg, "channel_id": ctx.channel.id}
             self.save_config(ctx.guild.id, channel_id=ctx.channel.id)
         self.save_config(ctx.guild.id, enabled=True)
-        self._start_reader(ctx.guild.id)
+        self._apply_config(ctx.guild.id)
         await ctx.send(t(self.db, "minecraft_enabled", ctx.guild.id, ctx.author.id))
 
     @commands.command()
@@ -346,7 +419,10 @@ class cmdminecraft(commands.Cog):
     @commands.command()
     async def mcconfig(self, ctx, *options: str):
         """Configure le pont Minecraft (voir `,mcconfig show` pour la syntaxe)."""
-        args = [o.lower() for o in options]
+        # Only the keywords ignore case: paths, passwords and sessions do not
+        args = [o.lower() if i == 0 else o for i, o in enumerate(options)]
+        if len(args) >= 2 and args[0] in ("method", "sudo"):
+            args[1] = args[1].lower()
         if not args or args[0] == "show":
             cfg = self.get_config(ctx.guild.id)
             embed = discord.Embed(
@@ -376,14 +452,16 @@ class cmdminecraft(commands.Cog):
         action = args[0]
         if action == "log" and len(args) >= 2:
             self.save_config(ctx.guild.id, log_path=args[1])
+            self._apply_config(ctx.guild.id)
             await ctx.send(t(self.db, "minecraft_set_log", ctx.guild.id, ctx.author.id, path=args[1]))
         elif action == "channel":
             self.save_config(ctx.guild.id, channel_id=ctx.channel.id)
+            self._apply_config(ctx.guild.id)
             await ctx.send(t(self.db, "minecraft_set_channel", ctx.guild.id, ctx.author.id))
         elif action == "method" and len(args) >= 2 and args[1] in ("rcon", "tmux"):
             self.save_config(ctx.guild.id, method=args[1])
             await ctx.send(t(self.db, "minecraft_set_method", ctx.guild.id, ctx.author.id, method=args[1]))
-        elif action == "rcon" and len(args) >= 4:
+        elif action == "rcon" and len(args) >= 4 and args[2].isdecimal():
             self.save_config(ctx.guild.id, rcon_host=args[1], rcon_port=int(args[2]), rcon_password=args[3])
             await ctx.send(t(self.db, "minecraft_set_rcon", ctx.guild.id, ctx.author.id, host=args[1]))
         elif action == "tmux" and len(args) >= 2:
@@ -391,6 +469,7 @@ class cmdminecraft(commands.Cog):
             await ctx.send(t(self.db, "minecraft_set_tmux", ctx.guild.id, ctx.author.id, session=args[1]))
         elif action == "sudo" and len(args) >= 2 and args[1] in ("on", "off"):
             self.save_config(ctx.guild.id, use_sudo=(args[1] == "on"))
+            self._apply_config(ctx.guild.id)
             await ctx.send(t(self.db, "minecraft_set_sudo", ctx.guild.id, ctx.author.id, state=args[1]))
         else:
             await ctx.send(t(self.db, "minecraft_config_usage", ctx.guild.id, ctx.author.id))
