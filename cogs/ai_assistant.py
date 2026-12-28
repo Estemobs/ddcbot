@@ -2,12 +2,43 @@ import asyncio
 import io
 import re
 import time
+from urllib.parse import urlsplit
 
 import discord
 import requests
 from discord.ext import commands
 
 PROVIDER_TIMEOUT = 20
+# Links are fetched from inside the bot's network: only Discord's own files
+IMAGE_HOSTS = {"cdn.discordapp.com", "media.discordapp.net"}
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
+
+
+def is_discord_file(url: str) -> bool:
+    try:
+        parts = urlsplit(url)
+        return (
+            parts.scheme == "https" and parts.hostname in IMAGE_HOSTS
+            and parts.port in (None, 443) and "@" not in parts.netloc and "\\" not in url
+        )
+    except ValueError:
+        return False
+
+
+def download_image(url: str) -> bytes:
+    """Telecharge un fichier Discord, sans suivre de redirection ni depasser la limite."""
+    if not is_discord_file(url):
+        raise ValueError("host not allowed")
+    with requests.get(url, timeout=30, stream=True, allow_redirects=False) as response:
+        if response.status_code != 200:
+            raise ValueError("unexpected status")
+        data = bytearray()
+        for chunk in response.iter_content(64 * 1024):
+            data += chunk
+            if len(data) > MAX_IMAGE_BYTES:
+                raise ValueError("image too large")
+    return bytes(data)
+
 #last file edit: 2024-06-17
 
 class cmdai(commands.Cog):
@@ -49,9 +80,7 @@ class cmdai(commands.Cog):
         if isinstance(image_source, (bytes, bytearray)):
             raw_bytes = bytes(image_source)
         else:
-            response = requests.get(image_source, timeout=30)
-            response.raise_for_status()
-            raw_bytes = response.content
+            raw_bytes = download_image(image_source)
 
         img = np.array(bytearray(raw_bytes), dtype=np.uint8)
         img = cv2.imdecode(img, cv2.IMREAD_COLOR)
@@ -156,7 +185,7 @@ class cmdai(commands.Cog):
     async def homework(self, ctx):
         """Résout un devoir à partir d'une image."""
         print(f"[DEVOIR] Lancé par {ctx.author}")
-        await ctx.send("Envoie une image ou un lien valide.")
+        await ctx.send("Envoie une image en pièce jointe (ou un lien Discord vers une image).")
 
         def check(msg):
             return msg.author == ctx.author and msg.channel == ctx.channel
@@ -168,9 +197,15 @@ class cmdai(commands.Cog):
             return
 
         if message.attachments:
+            if message.attachments[0].size > MAX_IMAGE_BYTES:
+                await ctx.send("Image trop lourde (10 Mo au maximum).")
+                return
             image_source = await message.attachments[0].read()
         elif message.content:
             image_source = message.content.strip()
+            if not is_discord_file(image_source):
+                await ctx.send("Envoie l'image en pièce jointe : les liens hors de Discord ne sont pas acceptés.")
+                return
         else:
             await ctx.send("Image ou lien invalide.")
             return
@@ -186,7 +221,8 @@ class cmdai(commands.Cog):
                 image_source,
             )
         except Exception as exc:
-            await ctx.send(f"Erreur image: {exc}")
+            print(f"[DEVOIR] Image refusée: {exc}")
+            await ctx.send("Image illisible ou inaccessible.")
             return
 
         # OCR
