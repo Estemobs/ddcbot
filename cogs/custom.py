@@ -1,7 +1,15 @@
 import json
+import re
 
 import discord
 from discord.ext import commands
+
+
+def split_definition(text: str):
+    """(name, answer) around the first `=` or `->`, None without separator.
+    Only the first one counts: the answer may hold others (a URL has `=`)."""
+    parts = re.split(r"->|=", text, maxsplit=1)
+    return (parts[0].strip(), parts[1].strip()) if len(parts) == 2 else None
 
 
 class cmdcustom(commands.Cog):
@@ -100,22 +108,17 @@ class cmdcustom(commands.Cog):
                 "Ou: `,cmdadd nom_commande -> réponse`"
             )
 
-        # Parse the command and response
-        if "=" in command_and_response:
-            parts = command_and_response.split("=", 1)
-            cmd_name = parts[0].strip()
-            response = parts[1].strip()
-        elif "->" in command_and_response:
-            parts = command_and_response.split("->", 1)
-            cmd_name = parts[0].strip()
-            response = parts[1].strip()
-        else:
+        parsed = split_definition(command_and_response)
+        if parsed is None:
             return await ctx.send(
                 "Format invalide. Utilisez `=` ou `->` pour séparer la commande de la réponse."
             )
+        cmd_name, response = parsed
 
         if not cmd_name:
             return await ctx.send("Le nom de la commande ne peut pas être vide.")
+        if not response:
+            return await ctx.send("La réponse ne peut pas être vide.")
 
         self.set_custom_command(ctx.guild.id, cmd_name, response)
         await ctx.send(
@@ -162,6 +165,10 @@ class cmdcustom(commands.Cog):
         if new_response is None:
             return await ctx.send("Usage: `,cmdedit nom_commande -> nouvelle_réponse`")
 
+        # The documented form is "name -> answer": the separator is not part of it
+        new_response = re.sub(r"^(->|=)\s*", "", new_response)
+        if not new_response:
+            return await ctx.send("La réponse ne peut pas être vide.")
         self.set_custom_command(ctx.guild.id, cmd_name, new_response)
         await ctx.send(
             f"✅ Commande **`{cmd_name}`** modifiée !"

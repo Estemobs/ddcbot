@@ -1,4 +1,3 @@
-import asyncio
 import json
 import re
 import time
@@ -6,44 +5,64 @@ import time
 import discord
 from discord.ext import commands
 
+EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+POLL_TITLE = "📊 Sondage"
+POLL_DURATION = 86400  # 24 h, counted from created_at so that it survives a restart
+
+
+def result_line(option: str, votes: int, total: int) -> str:
+    percent = round(votes / total * 100, 1) if total else 0
+    filled = round(percent / 10)
+    if len(option) > 100:
+        option = option[:99] + "…"
+    return f"{option} : {votes} vote(s) ({percent}%) [{'▓' * filled}{'░' * (10 - filled)}]"
+
 
 class cmdpoll(commands.Cog):
     def __init__(self, bot, db):
         self.bot = bot
         self.db = db
-        self._active_polls = {}
 
     # --- Configuration ---
 
     def create_poll(self, guild_id: int, message_id: int, question: str, options: list):
-        options_json = json.dumps(options)
         self.db.execute(
             "INSERT INTO polls (guild_id, message_id, question, options_json) "
             "VALUES (?, ?, ?, ?)",
-            (guild_id, message_id, question, options_json),
+            (guild_id, message_id, question, json.dumps(options)),
         )
 
-    def get_active_polls(self, guild_id: int) -> list:
-        rows = self.db.fetchall(
-            "SELECT id, message_id, question, options_json FROM polls WHERE guild_id = ? AND ended = 0",
-            (guild_id,),
+    def get_poll(self, guild_id: int, message_id: int):
+        """The poll of this server, or None. `ended`: closed or older than 24 h."""
+        row = self.db.fetchone(
+            "SELECT question, options_json, created_at, ended FROM polls "
+            "WHERE guild_id = ? AND message_id = ?",
+            (guild_id, message_id),
         )
-        polls = []
-        for row in rows:
-            try:
-                options = json.loads(row["options_json"])
-                polls.append({
-                    "id": row["id"],
-                    "message_id": row["message_id"],
-                    "question": row["question"],
-                    "options": options,
-                })
-            except (json.JSONDecodeError, Exception):
-                pass
-        return polls
+        if row is None:
+            return None
+        return {
+            "question": row["question"],
+            "options": json.loads(row["options_json"]),
+            "ended": bool(row["ended"]) or row["created_at"] + POLL_DURATION <= time.time(),
+        }
 
-    def end_poll(self, poll_id: int):
-        self.db.execute("UPDATE polls SET ended = 1 WHERE id = ?", (poll_id,))
+    def end_poll(self, guild_id: int, message_id: int) -> bool:
+        """Closes a poll of this server; False if there is no such open poll."""
+        cursor = self.db.execute(
+            "UPDATE polls SET ended = 1 WHERE guild_id = ? AND message_id = ? "
+            "AND ended = 0 AND created_at > ?",
+            (guild_id, message_id, time.time() - POLL_DURATION),
+        )
+        return cursor.rowcount > 0
+
+    async def _latest_poll_id(self, ctx):
+        """Message id of the most recent poll of the channel, if any."""
+        async for message in ctx.channel.history(limit=50):
+            if message.embeds and message.embeds[0].title == POLL_TITLE:
+                if self.get_poll(ctx.guild.id, message.id):
+                    return message.id
+        return None
 
     # --- Commandes ---
 
@@ -74,155 +93,58 @@ class cmdpoll(commands.Cog):
         if len(options) > 10:
             return await ctx.send("Un sondage ne peut pas avoir plus de 10 options.")
 
-        # Send the poll embed
         embed = discord.Embed(
-            title="📊 Sondage",
-            description=question,
+            title=POLL_TITLE,
+            description=question + "\n\n" + "\n".join(f"{e} {o}" for e, o in zip(EMOJIS, options)),
             color=discord.Color.blurple(),
             timestamp=ctx.message.created_at,
         )
         embed.set_footer(text=f"Sondage créé par {ctx.author.display_name}")
-
-        # Add reactions for each option (using numbers or letters)
-        emojis = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
         message = await ctx.send(embed=embed)
-        
-        for i, option in enumerate(options):
-            if i < len(emojis):
-                await message.add_reaction(emojis[i])
-                option += f" {emojis[i]}"
-
-        # Store the poll in database
         self.create_poll(ctx.guild.id, message.id, question, options)
-
-        # Store message ID for timeout
-        self._active_polls[message.id] = {
-            "guild_id": ctx.guild.id,
-            "question": question,
-            "options": options,
-            "end_time": time.time() + 86400,  # 24h max
-        }
-
-        # Auto-end after 24h or when all voted
-        asyncio.create_task(self._poll_timeout(message.id))
-
-    async def _poll_timeout(self, message_id: int):
-        await asyncio.sleep(86400)  # 24 hours
-        # End the poll
-        rows = self.db.fetchall("SELECT guild_id, message_id FROM polls WHERE message_id = ?", (message_id,))
-        for row in rows:
-            self.end_poll(row["id"])
-        # Remove from active
-        self._active_polls.pop(message_id, None)
+        for emoji in EMOJIS[:len(options)]:
+            await message.add_reaction(emoji)
 
     @commands.command()
     async def pollresults(self, ctx, message_id: int = None):
-        emojis = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
         """Voir les résultats d'un sondage."""
         if message_id is None:
-            # Try to find the latest poll in this channel
-            messages = ctx.message.channel.history(limit=5)
-            async for msg in messages:
-                if hasattr(msg, 'embeds') and msg.embeds:
-                    # Check if this is a poll embed
-                    embed = msg.embeds[0]
-                    if embed.title == "📊 Sondage":
-                        message_id = msg.id
-                        break
-
+            message_id = await self._latest_poll_id(ctx)
             if message_id is None:
                 return await ctx.send("Aucun sondage trouvé dans ce canal. Utilisez `,pollresults <message_id>`.")
 
-        # Get poll from database
-        row = self.db.fetchone(
-            "SELECT question, options_json FROM polls WHERE message_id = ? AND ended = 0",
-            (message_id,),
-        )
-        if row is None:
-            # Check ended polls
-            row = self.db.fetchone(
-                "SELECT question, options_json FROM polls WHERE message_id = ?",
-                (message_id,),
-            )
-            if row is None:
-                return await ctx.send("Sondage introuvable.")
-            # Show ended poll results
-            ended = True
-        else:
-            ended = False
-
+        poll = self.get_poll(ctx.guild.id, message_id)
+        if poll is None:
+            return await ctx.send("Sondage introuvable.")
         try:
-            options = json.loads(row["options_json"])
-        except (json.JSONDecodeError, Exception):
-            return await ctx.send("Erreur lecture du sondage.")
+            message = await ctx.fetch_message(message_id)
+        except discord.HTTPException:
+            return await ctx.send("Message du sondage introuvable : lancez la commande dans le salon du sondage.")
 
-        # Count reactions from the message
-        try:
-            msg = await ctx.fetch_message(message_id)
-            reactions = msg.reactions
-        except (discord.NotFound, discord.HTTPException):
-            reactions = []
-
-        # Build results
-        results = []
-        for i, option in enumerate(options):
-            votes = 0
-            for reaction in reactions:
-                if str(reaction.emoji) in ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]:
-                    # Check if this emoji matches option i+1
-                    if reaction.emoji == emojis[i] if i < len(emojis) else False:
-                        votes = reaction.count
-            results.append({"option": option, "votes": votes, "percent": 0})
-
-        # Calculate percentages
-        total_votes = sum(r["votes"] for r in results)
-        if total_votes > 0:
-            for r in results:
-                r["percent"] = round(r["votes"] / total_votes * 100, 1)
-
-        # Build response
-        status = "Terminé" if ended else "En cours"
+        # The bot's own reaction, there to be clicked, is not a vote
+        counts = {str(r.emoji): r.count - (1 if r.me else 0) for r in message.reactions}
+        votes = [counts.get(emoji, 0) for emoji in EMOJIS[:len(poll["options"])]]
+        total = sum(votes)
+        lines = [result_line(option, count, total) for option, count in zip(poll["options"], votes)]
         embed = discord.Embed(
-            title=f"📊 Sondage - {status}",
-            description=row["question"],
-            color=discord.Color.gold() if ended else discord.Color.blurple(),
+            title=f"{POLL_TITLE} - {'Terminé' if poll['ended'] else 'En cours'}",
+            description=poll["question"][:2000] + "\n\n" + "\n".join(lines),
+            color=discord.Color.gold() if poll["ended"] else discord.Color.blurple(),
         )
-        embed.set_footer(text=f"Total votes: {total_votes}")
-
-        lines = []
-        for r in results:
-            bar = "▓" * int(r["percent"]) + "░" * (10 - int(r["percent"]))
-            lines.append(f"{r['option']}: {r['votes']} vote(s) ({r['percent']}%) |[{bar}]|")
-
-        embed.add_field(name="Résultats", value="\n".join(lines) or "Aucun vote", inline=False)
+        embed.set_footer(text=f"Total votes: {total}")
         await ctx.send(embed=embed)
 
     @commands.command()
     async def pollclose(self, ctx, message_id: int = None):
         """Clôturer un sondage prématurément."""
         if message_id is None:
-            # Try to find in channel
-            messages = ctx.message.channel.history(limit=5)
-            async for msg in messages:
-                if hasattr(msg, 'embeds') and msg.embeds:
-                    embed = msg.embeds[0]
-                    if embed.title == "📊 Sondage":
-                        message_id = msg.id
-                        break
-
+            message_id = await self._latest_poll_id(ctx)
         if message_id is None:
             return await ctx.send("Usage: `,pollclose <message_id>`")
-
-        self.end_poll(message_id)
-        # Remove from active
-        self._active_pops.get(message_id, None)
+        if not self.end_poll(ctx.guild.id, message_id):
+            return await ctx.send("Sondage introuvable ou déjà terminé.")
         await ctx.send(f"✅ Sondage {message_id} clôturé.")
-
-    def setup_active_poll(self, message_id: int, poll_data: dict):
-        """Enregistrer un poll actif depuis l'extérieur."""
-        self._active_polls[message_id] = poll_data
 
 
 def setup(bot, db):
-    cog = cmdpoll(bot, db)
-    bot.add_cog(cog)
+    bot.add_cog(cmdpoll(bot, db))

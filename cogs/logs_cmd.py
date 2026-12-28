@@ -11,6 +11,16 @@ LOG_CATEGORIES = {
 DEFAULT_CATEGORIES = {key: True for key in LOG_CATEGORIES}
 
 
+def error_report(header: str, details: str, limit: int = 2000) -> str:
+    """`header` then the end of `details` in a code block, within Discord's
+    message limit. The end of a traceback is the part that names the error."""
+    header = header[:limit // 2]
+    room = limit - len(header) - len("\n```…```")
+    if len(details) > room:
+        details = "…" + details[-room:]
+    return f"{header}\n```{details}```"
+
+
 class cmdlogs(commands.Cog):
     """Gestion des canaux et catégories de logs par serveur.
 

@@ -21,7 +21,7 @@ from cogs.help_cmd import cmdhelp
 from cogs.starboard import cmdstarboard
 from cogs.ai_assistant import cmdai
 from cogs.diagnostics import cmddiagnostics
-from cogs.logs_cmd import cmdlogs
+from cogs.logs_cmd import cmdlogs, error_report
 from cogs.notes import cmdnotes
 from cogs.changelog import cmdchangelog
 from cogs.leveling import cmdleveling
@@ -195,15 +195,17 @@ async def on_command_error(ctx, error):
     channels = logs_cog.get_channels(ctx.guild, "user_errors" if is_expected else "unexpected_errors") if logs_cog else []
     for channel in channels:
         if is_expected:
-            await channel.send(
-                f"Erreur utilisateur sur `{command_name}` par {ctx.author}: {original}"
-            )
+            report = f"Erreur utilisateur sur `{command_name}` par {ctx.author}: {original}"[:2000]
         else:
-            error_traceback = traceback.format_exception(type(original), original, original.__traceback__)
-            error_msg = ''.join(error_traceback)
-            await channel.send(
-                f"Erreur lors de l'exécution de la commande `{command_name}` par {ctx.author}: {original}\n```{error_msg}```"
+            report = error_report(
+                f"Erreur lors de l'exécution de la commande `{command_name}` par {ctx.author}: {original}",
+                ''.join(traceback.format_exception(type(original), original, original.__traceback__)),
             )
+        try:
+            await channel.send(report)
+        except discord.HTTPException as exc:
+            # The user must still get an answer below
+            print(f"[DEBUG] Envoi du log d'erreur impossible dans {channel}: {exc}")
 
     if not is_expected:
         print(''.join(traceback.format_exception(type(original), original, original.__traceback__)))
