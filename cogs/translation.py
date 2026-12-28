@@ -75,12 +75,14 @@ class cmdtranslation(commands.Cog):
             text = parts[1] if len(parts) > 1 else ""
         if lang is None:
             lang = resolve_lang(self.db, interaction.guild.id if interaction.guild else None, interaction.user.id)
+        # The translation can take 15 s and Discord gives up after 3 without an answer
+        await interaction.response.defer(ephemeral=True)
         try:
             translated = await translate_text(text, lang)
         except Exception:
             translated = None
         if not translated:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 t(self.db, "translation_error", interaction.guild.id if interaction.guild else None, interaction.user.id),
                 ephemeral=True,
             )
@@ -90,7 +92,7 @@ class cmdtranslation(commands.Cog):
             description=translated,
             color=discord.Color.blue(),
         )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
 
 def setup(bot, db):

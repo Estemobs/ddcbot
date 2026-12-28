@@ -51,8 +51,10 @@ class cmdstatschannels(commands.Cog):
             (channel_id, guild_id, kind, template, role_id),
         )
 
-    def remove_channel(self, channel_id: int) -> bool:
-        cur = self.db.execute("DELETE FROM stats_channels WHERE channel_id = ?", (channel_id,))
+    def remove_channel(self, guild_id: int, channel_id: int) -> bool:
+        cur = self.db.execute(
+            "DELETE FROM stats_channels WHERE channel_id = ? AND guild_id = ?", (channel_id, guild_id)
+        )
         return bool(cur.rowcount)
 
     def list_channels(self, guild_id: int) -> list:
@@ -101,10 +103,12 @@ class cmdstatschannels(commands.Cog):
         """Met a jour les salons dont la valeur a change. Renvoie le nombre d'ecritures."""
         import time
         updated = 0
+        if guild.unavailable:  # its channels look deleted during a Discord outage
+            return updated
         for entry in self.list_channels(guild.id):
             channel = guild.get_channel(entry["channel_id"])
             if channel is None:
-                self.remove_channel(entry["channel_id"])
+                self.remove_channel(guild.id, entry["channel_id"])
                 continue
             name = self.render(guild, entry)
             if name is None or name == entry["last_value"]:
@@ -195,7 +199,7 @@ class cmdstatschannels(commands.Cog):
             if not channel_id or not channel_id.isdigit():
                 await ctx.send("Usage : `,statschannel remove <id_salon>`")
                 return
-            if self.remove_channel(int(channel_id)):
+            if self.remove_channel(ctx.guild.id, int(channel_id)):
                 await ctx.send("✅ Salon retiré des statistiques.")
             else:
                 await ctx.send("❌ Ce salon n'était pas suivi.")

@@ -194,12 +194,25 @@ class cmdrss(commands.Cog):
         if self._notification_task is None or self._notification_task.done():
             self._notification_task = asyncio.create_task(self._notification_loop())
 
+    async def _ask(self, ctx):
+        """Prochain message de l'auteur dans ce salon, None apres 60 secondes."""
+        try:
+            return await self.bot.wait_for(
+                'message', timeout=60.0,
+                check=lambda m: m.author == ctx.author and m.channel == ctx.channel,
+            )
+        except asyncio.TimeoutError:
+            await ctx.send("Le temps imparti est écoulé. La commande a été annulée.")
+            return None
+
     # commande pour créer un abonnement
     @commands.command()
     async def subscribe(self, ctx):
         # ask user for show name
         await ctx.send("Entrez le nom d'une série / film / anime:")
-        msg = await self.bot.wait_for('message', check=lambda message: message.author == ctx.author)
+        msg = await self._ask(ctx)
+        if msg is None:
+            return
         show_name = msg.content
 
         # search for show
@@ -217,11 +230,16 @@ class cmdrss(commands.Cog):
 
         # display search results
         options = []
-        for i, result in enumerate(search_results):
+        for result in search_results:
             name = result['show']['name']
             network = result['show']['network']['name'] if result['show']['network'] else 'N/A'
             image_url = result['show']['image']['original'] if result['show']['image'] else None
-            message = f"{i+1}. {name} ({network})"
+            option = (name, network, image_url)
+            if option in options:
+                continue
+            options.append(option)
+            # Numbered as they are picked: a skipped duplicate must not shift the list
+            message = f"{len(options)}. {name} ({network})"
             if image_url:
                 try:
                     image_bytes = await get_bytes(image_url)
@@ -231,16 +249,13 @@ class cmdrss(commands.Cog):
                     await ctx.send(message)
             else:
                 await ctx.send(message)
-            option = (name, network, image_url)
-            if option not in options:
-                options.append(option)
-            else:
-                await ctx.send(f"Option {i+1} est un doublon et a été ignoré.")
 
         # ask user to select an option
         await ctx.send("Sélectionnez un numéro:")
-        msg = await self.bot.wait_for('message', check=lambda message: message.author == ctx.author)
-        if not msg.content.isdigit():
+        msg = await self._ask(ctx)
+        if msg is None:
+            return
+        if not msg.content.isdecimal():
             await ctx.send("Option invalide.")
             return
         choice = int(msg.content)
@@ -362,7 +377,8 @@ class cmdrss(commands.Cog):
         try:
             await ctx.send("**Veuillez entrer le numéro de la série que vous voulez supprimer.**")
             message = await self.bot.wait_for('message', timeout=30.0, check=check)
-            selection = int(message.content.strip())
+            answer = message.content.strip()
+            selection = int(answer) if answer.isdecimal() else 0
             if selection < 1 or selection > len(found_notifications):
                 await ctx.send("Le numéro saisi est invalide.")
                 return

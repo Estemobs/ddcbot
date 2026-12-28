@@ -101,16 +101,19 @@ class cmdleveling(commands.Cog):
         if level_from_xp(new_xp) > level_from_xp(old_xp):
             target = self.bot.get_channel(cfg["announce_channel_id"]) if cfg["announce_channel_id"] else message.channel
             if target:
-                await target.send(
-                    t(
-                        self.db,
-                        "xp_leveled_up",
-                        message.guild.id,
-                        message.author.id,
-                        mention=message.author.mention,
-                        level=level_from_xp(new_xp),
+                try:
+                    await target.send(
+                        t(
+                            self.db,
+                            "xp_leveled_up",
+                            message.guild.id,
+                            message.author.id,
+                            mention=message.author.mention,
+                            level=level_from_xp(new_xp),
+                        )
                     )
-                )
+                except (discord.Forbidden, discord.HTTPException):
+                    pass
 
     # --- commandes ---
 
@@ -206,7 +209,11 @@ class cmdleveling(commands.Cog):
         if not cfg["enabled"]:
             await ctx.send(t(self.db, "xp_not_enabled", ctx.guild.id, ctx.author.id))
             return
-        rows = self.db.fetchall("SELECT user_id, xp FROM levels ORDER BY xp DESC LIMIT 10")
+        # XP is shared by all servers: keep this server's members, then the first ten
+        rows = [
+            row for row in self.db.fetchall("SELECT user_id, xp FROM levels ORDER BY xp DESC")
+            if ctx.guild.get_member(row["user_id"])
+        ][:10]
         embed = discord.Embed(title="🏆 Leaderboard XP", color=discord.Color.gold())
         if not rows:
             embed.description = "Aucune donnée XP."

@@ -4,6 +4,7 @@ Utilise g4f pour analyser les messages et detecter le contenu toxique.
 Envoie un avertissement automatique et/ou supprime le message selon la config.
 """
 
+import asyncio
 import json
 import time
 
@@ -109,7 +110,9 @@ class cmdaimoderation(commands.Cog):
             from g4f.client import Client
             client = Client()
 
-            response = client.chat.completions.create(
+            # Blocking call: in a thread, else the whole bot freezes until the reply
+            response = await asyncio.to_thread(
+                client.chat.completions.create,
                 model="gpt-4o-mini",
                 messages=[
                     {
@@ -147,7 +150,7 @@ class cmdaimoderation(commands.Cog):
         if action in ("delete", "warn_delete"):
             try:
                 await message.delete()
-            except discord.errors.NotFound:
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 pass
 
         if action in ("warn", "warn_delete"):

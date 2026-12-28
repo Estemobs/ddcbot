@@ -63,8 +63,18 @@ class cmdautomod(commands.Cog):
 
     def _matches(self, content: str, words: list) -> bool:
         lowered = content.lower()
-        tokens = set(WORD_RE.findall(lowered))
-        return any(word.lower() in tokens for word in words)
+        tokens = WORD_RE.findall(lowered)
+        known = set(tokens)
+        text = f" {' '.join(tokens)} "
+        for word in words:
+            word = word.lower()
+            if word in known:
+                return True
+            # Banned expressions of several words, compared word by word
+            expression = " ".join(WORD_RE.findall(word))
+            if " " in expression and f" {expression} " in text:
+                return True
+        return False
 
     # --- commandes ---
 
@@ -151,10 +161,13 @@ class cmdautomod(commands.Cog):
             except (discord.Forbidden, discord.HTTPException):
                 pass
         if cfg["warn_on_match"]:
-            await message.channel.send(
-                f"{message.author.mention} {t(self.db, 'automod_warned', message.guild.id, message.author.id)}",
-                delete_after=10,
-            )
+            try:
+                await message.channel.send(
+                    f"{message.author.mention} {t(self.db, 'automod_warned', message.guild.id, message.author.id)}",
+                    delete_after=10,
+                )
+            except (discord.Forbidden, discord.HTTPException):
+                pass  # the log below must still be written
         if cfg["log_channel_id"]:
             channel = message.guild.get_channel(cfg["log_channel_id"])
             if channel:

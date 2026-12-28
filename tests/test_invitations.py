@@ -98,7 +98,7 @@ class TestInvitationsEvents(unittest.TestCase):
 
     def test_on_member_join_without_cache(self):
         member = MagicMock()
-        member.guild = MagicMock()
+        member.guild = MagicMock(id=1, invites=AsyncMock(return_value=[]))
         self.cog._invite_cache = {}
         asyncio.run(self.cog.on_member_join(member))
         self.assertEqual(self.cog.get_stats(1, 100)["invited"], 0)

@@ -61,6 +61,8 @@ class cmdnotes(commands.Cog):
         content = self.get_note(guild_id, old_title)
         if content is None:
             return False
+        if old_title == new_title:
+            return True
         self.set_note(guild_id, new_title, content)
         self.delete_note(guild_id, old_title)
         return True

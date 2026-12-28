@@ -135,14 +135,14 @@ class cmdinvitations(commands.Cog):
     async def on_member_join(self, member: discord.Member):
         guild = member.guild
         cached = self._invite_cache.get(guild.id)
-        if cached is None:
-            return
         try:
             invites = await guild.invites()
         except (discord.Forbidden, discord.HTTPException):
             return
         current = {invite.code: invite.uses for invite in invites}
         self._invite_cache[guild.id] = current
+        if cached is None:  # server joined since the start: nothing to compare with yet
+            return
         for invite in invites:
             if invite.uses > cached.get(invite.code, 0):
                 if invite.inviter is not None and not invite.inviter.bot:

@@ -234,7 +234,7 @@ class TestStatsChannels(unittest.TestCase):
         entries = self.cog.list_channels(GUILD)
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["kind"], "members")
-        self.assertTrue(self.cog.remove_channel(900))
+        self.assertTrue(self.cog.remove_channel(GUILD, 900))
         self.assertEqual(self.cog.list_channels(GUILD), [])
 
     def test_adding_the_same_channel_twice_updates_it(self):

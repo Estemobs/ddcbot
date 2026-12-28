@@ -4,6 +4,7 @@ import discord
 from discord.ext import commands
 
 from cogs.i18n import t
+from embed_utils import add_list
 
 MESSAGE_LINK_RE = re.compile(r"channels/(\d+)/(\d+)/(\d+)")
 
@@ -65,7 +66,11 @@ class cmdreactroles(commands.Cog):
         except discord.NotFound:
             await ctx.send(t(self.db, "reactrole_invalid_message", ctx.guild.id, ctx.author.id))
             return
-        await message.add_reaction(emoji)
+        try:
+            await message.add_reaction(emoji)
+        except (discord.Forbidden, discord.HTTPException):
+            await ctx.send("❌ Impossible d'ajouter cette réaction : emoji inconnu ou permission manquante.")
+            return
         self.add_binding(ctx.guild.id, channel_id, message_id, emoji, role.id)
         await ctx.send(
             t(
@@ -109,7 +114,7 @@ class cmdreactroles(commands.Cog):
             role_label = role.mention if role else f"<@&{binding['role_id']}>"
             seen_messages.setdefault(binding["message_id"], []).append(f"{binding['emoji']} → {role_label}")
         for message_id, lines in seen_messages.items():
-            embed.add_field(name=f"Message {message_id}", value="\n".join(lines), inline=False)
+            add_list(embed, f"Message {message_id}", lines)
         await ctx.send(embed=embed)
 
     @commands.Cog.listener()

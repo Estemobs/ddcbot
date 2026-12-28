@@ -72,18 +72,17 @@ class cmdutility(commands.Cog):
                         continue
                     except (discord.Forbidden, discord.HTTPException):
                         pass
-            user = self.bot.get_user(reminder["user_id"])
-            if user:
-                try:
-                    await user.send(f"⏰ **Rappel:** {message}")
-                except (discord.Forbidden, discord.HTTPException):
-                    pass
+            try:
+                user = self.bot.get_user(reminder["user_id"]) or await self.bot.fetch_user(reminder["user_id"])
+                await user.send(f"⏰ **Rappel:** {message}")
+            except (discord.Forbidden, discord.HTTPException):
+                pass
 
     @commands.command()
     async def rmd(self, ctx, duree: str, *, message: str):
         temps = duree[:-1]
         unite = duree[-1]
-        if not temps.isnumeric():
+        if not temps.isdecimal():
             await ctx.send("Format du rappel incorrect, veuillez utiliser les unités de temps telles que `d, h, m, s` pour votre rappel. Exemple : `,rmd 30m je vais dormir.`")
             return
         temps = int(temps)

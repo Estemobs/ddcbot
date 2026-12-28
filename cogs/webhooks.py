@@ -63,16 +63,17 @@ class cmdwebhooks(commands.Cog):
         values.append(guild_id)
         self.db.execute(f"UPDATE webhook_config SET {', '.join(assignments)} WHERE guild_id = ?", values)
 
-    async def send_webhook(self, guild_id: int, embed: discord.Embed):
+    async def send_webhook(self, guild_id: int, embed: discord.Embed) -> bool:
         cfg = self.get_config(guild_id)
         if not cfg["enabled"] or not cfg["webhook_url"]:
-            return
+            return False
         try:
             async with aiohttp.ClientSession() as session:
                 webhook = discord.Webhook.from_url(cfg["webhook_url"], session=session)
                 await webhook.send(embed=embed)
+            return True
         except Exception:
-            pass
+            return False
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
@@ -177,8 +178,12 @@ class cmdwebhooks(commands.Cog):
             await ctx.send("❌ Aucun webhook configure.")
             return
         embed = discord.Embed(title="Test Webhook", description=message, color=discord.Color.blue())
-        await self.send_webhook(ctx.guild.id, embed)
-        await ctx.send("✅ Message envoye au webhook.")
+        if not cfg["enabled"]:
+            await ctx.send("❌ Webhooks desactives : `,webhooktoggle on`.")
+        elif await self.send_webhook(ctx.guild.id, embed):
+            await ctx.send("✅ Message envoye au webhook.")
+        else:
+            await ctx.send("❌ Envoi refuse : verifiez l'URL avec `,webhookset`.")
 
 
 def setup(bot, db):
