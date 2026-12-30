@@ -234,6 +234,7 @@ EXPECTED_TABLES = [
     "ticket_counter",
     "webhook_config",
     "lockdown_config",
+    "lockdown_channels",
     "starboard_config",
     "starboard_entries",
     "plugins",
