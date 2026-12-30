@@ -7,7 +7,7 @@ from cogs.i18n import LANGUAGES, resolve_lang, t
 
 
 async def translate_text(text: str, target_lang: str) -> str:
-    """Traduit un texte via l'endpoint gratuit Google Translate (sans clef)."""
+    """Translate a text with the free Google Translate endpoint (no key)."""
     url = "https://translate.googleapis.com/translate_a/single"
     params = {"client": "gtx", "sl": "auto", "tl": target_lang, "dt": "t", "q": text}
     async with aiohttp.ClientSession() as session:
@@ -39,11 +39,11 @@ class cmdtranslation(commands.Cog):
             (guild_id, lang),
         )
 
-    # --- commandes langue ---
+    # --- language commands ---
 
     @commands.command()
     async def lang(self, ctx, lang: str):
-        """Définit votre langue (fr ou en)."""
+        """Set your language (fr or en)."""
         lang = lang.lower().strip()
         if lang not in LANGUAGES:
             await ctx.send(t(self.db, "lang_invalid", ctx.guild.id if ctx.guild else None, ctx.author.id))
@@ -53,7 +53,7 @@ class cmdtranslation(commands.Cog):
 
     @commands.command()
     async def guildlang(self, ctx, lang: str):
-        """Définit la langue par défaut du serveur (fr ou en)."""
+        """Set the default language of the server (fr or en)."""
         lang = lang.lower().strip()
         if lang not in LANGUAGES:
             await ctx.send(t(self.db, "lang_invalid", ctx.guild.id, ctx.author.id))
@@ -61,12 +61,12 @@ class cmdtranslation(commands.Cog):
         self.set_guild_lang(ctx.guild.id, lang)
         await ctx.send(t(self.db, "guild_lang_changed", ctx.guild.id, ctx.author.id, lang=lang))
 
-    # --- traduction a la demande (ephemere, slash uniquement) ---
+    # --- translation on demand (ephemeral, slash only) ---
 
     @app_commands.command(name="translate")
-    @app_commands.describe(text="Le texte à traduire (optionnel : langue cible en premier mot, ex. `en Bonjour`)")
+    @app_commands.describe(text="The text to translate (optional: target language as the first word, e.g. `fr Good morning`)")
     async def translate(self, interaction: discord.Interaction, text: str):
-        """Traduit un texte (langue cible par défaut : celle du serveur ou fr)."""
+        """Translate a text (default target language: the server's, or en)."""
         lang = None
         parts = text.split(maxsplit=1)
         first_word = parts[0].lower() if parts else ""

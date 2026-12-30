@@ -1,16 +1,16 @@
-"""Alertes sociales : YouTube, Reddit, podcasts/RSS et Kick.
+"""Social alerts: YouTube, Reddit, podcasts/RSS and Kick.
 
-Aucune cle d'API. Chaque source expose un acces public : flux Atom officiel pour
-YouTube et Reddit, RSS pour les podcasts, endpoint public pour Kick. L'analyse
-des flux vit dans social_feeds ; ce cog fait les requetes, l'annonce Discord et
-le suivi de ce qui a deja ete publie.
+No API key. Each source has a public access: official Atom feed for YouTube and
+Reddit, RSS for podcasts, public endpoint for Kick. The parsing of the feeds
+lives in social_feeds; this cog does the requests, the Discord announcement and
+keeps track of what was already published.
 
-Commandes :
-  ,alerts                                   — sources suivies
-  ,alerts add <type> <cible> [#salon]       — suivre une source
-  ,alerts remove <id>                       — arreter de la suivre
-  ,alerts test <id>                         — annonce le dernier element
-  ,alerts mention <id> <@role|everyone|->   — mention a l'annonce
+Commands:
+  ,alerts                                    — followed sources
+  ,alerts add <type> <target> [#channel]     — follow a source
+  ,alerts remove <id>                        — stop following it
+  ,alerts test <id>                          — announces the latest item
+  ,alerts mention <id> <@role|everyone|->    — mention in the announcement
 """
 
 import asyncio
@@ -25,8 +25,8 @@ from social_feeds import KINDS, feed_url, parse_feed, parse_kick, new_items
 from command_errors import is_outage
 from mentions import asked_by
 
-CHECK_INTERVAL_SECONDS = 900  # Reddit limite fortement : 15 min est un bon compromis
-MAX_FAILURES = 20             # au-dela, la source est desactivee automatiquement
+CHECK_INTERVAL_SECONDS = 900  # Reddit limits a lot: 15 min is a good compromise
+MAX_FAILURES = 20             # beyond that, the source is disabled automatically
 
 BROWSER_HEADERS = {
     "User-Agent": (
@@ -34,9 +34,9 @@ BROWSER_HEADERS = {
         "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
     ),
     "Accept-Language": "fr,en;q=0.8",
-    # Sans ce cookie, youtube.com sert sa page de consentement au lieu de la
-    # page de la chaine, et la resolution d'un @pseudo echoue silencieusement.
-    # Il n'identifie personne : il signale juste que la banniere est traitee.
+    # Without this cookie, youtube.com serves its consent page instead of the
+    # channel page, and resolving an @handle fails silently.
+    # It identifies nobody: it only says that the banner was handled.
     "Cookie": "SOCS=CAI",
 }
 
@@ -125,8 +125,8 @@ class cmdsocialalerts(commands.Cog):
     # --- recuperation ---
 
     async def fetch_items(self, feed: dict):
-        """Elements de la source, du plus recent au plus ancien. None si echec,
-        [] si la source repond sans rien publier (chaine Kick hors ligne)."""
+        """Items of the source, from newest to oldest. None on failure, [] if the
+        source answers without publishing anything (Kick channel offline)."""
         session = await self._http()
         url = feed_url(feed["kind"], feed["target"])
         try:
@@ -145,7 +145,7 @@ class cmdsocialalerts(commands.Cog):
         return parse_feed(body) or None
 
     async def resolve_youtube(self, target: str):
-        """Identifiant de chaine YouTube depuis un ID, une URL ou un @pseudo."""
+        """YouTube channel id from an ID, a URL or an @handle."""
         direct = social_feeds.extract_youtube_channel_id(target)
         if direct:
             return direct
@@ -162,11 +162,11 @@ class cmdsocialalerts(commands.Cog):
             return None
         return social_feeds.extract_youtube_channel_id(body)
 
-    # --- annonce ---
+    # --- announcement ---
 
     def build_embed(self, feed: dict, item) -> discord.Embed:
         emoji, color, source = KIND_STYLE.get(feed["kind"], ("🔔", discord.Color.blurple, "Flux"))
-        title = item.title or "Nouvelle publication"
+        title = item.title or "New post"
         embed = discord.Embed(title=title[:256], url=item.url or None, color=color())
         name = feed["label"] or item.author or feed["target"]
         embed.description = f"{emoji} **{name}** — {source}"
@@ -191,13 +191,13 @@ class cmdsocialalerts(commands.Cog):
         return True
 
     async def poll_feed(self, feed: dict) -> int:
-        """Verifie une source et annonce les nouveautes. Renvoie le nombre d'annonces."""
+        """Check a source and announce what is new. Returns the number of announcements."""
         items = await self.fetch_items(feed)
         now = time.time()
         if items is None:
             failures = feed["failures"] + 1
-            # Une source durablement injoignable (chaine supprimee, flux mort)
-            # est mise en veille plutot que reessayee indefiniment.
+            # A source that stays unreachable (deleted channel, dead feed) is put to
+            # sleep instead of being retried forever.
             self.update_feed(
                 feed["id"], failures=failures, last_check=now,
                 enabled=0 if failures >= MAX_FAILURES else feed["enabled"],
@@ -205,12 +205,12 @@ class cmdsocialalerts(commands.Cog):
             return 0
 
         if not items:
-            # Repere vide : la premiere publication sera nouvelle, donc annoncee
+            # Empty marker: the first post will be new, so announced
             self.update_feed(feed["id"], last_uid=feed["last_uid"] or "", last_check=now, failures=0)
             return 0
 
         latest = items[0]
-        # Premier passage : on pose le repere sans rien annoncer.
+        # First pass: the marker is set without announcing anything.
         if feed["last_uid"] is None:
             self.update_feed(feed["id"], last_uid=latest.uid, last_check=now, failures=0)
             return 0
@@ -237,11 +237,11 @@ class cmdsocialalerts(commands.Cog):
             try:
                 for feed in self.list_feeds(only_enabled=True):
                     await self.poll_feed(feed)
-                    await asyncio.sleep(2)  # etale les requetes, Reddit limite vite
+                    await asyncio.sleep(2)  # spreads the requests, Reddit limits quickly
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                print(f"[DEBUG] Erreur boucle alertes sociales: {exc}")
+                print(f"[DEBUG] Social alerts loop error: {exc}")
             await asyncio.sleep(CHECK_INTERVAL_SECONDS)
 
     @commands.Cog.listener()
@@ -249,23 +249,23 @@ class cmdsocialalerts(commands.Cog):
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._loop())
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def alerts(self, ctx, action: str = None, kind: str = None, *, rest: str = None):
-        """,alerts add <youtube|reddit|rss|kick> <cible> [#salon]"""
+        """,alerts add <youtube|reddit|rss|kick> <target> [#channel]"""
         if action is None or action.lower() == "list":
             feeds = self.list_feeds(ctx.guild.id)
             if not feeds:
                 await ctx.send(
-                    "Aucune alerte configurée. Types : " + ", ".join(f"`{k}`" for k in KINDS)
-                    + "\nExemple : `,alerts add youtube @MrBeast #annonces`"
+                    "No alert configured. Types: " + ", ".join(f"`{k}`" for k in KINDS)
+                    + "\nExample: `,alerts add youtube @MrBeast #announcements`"
                 )
                 return
             lines = []
             for feed in feeds:
                 channel = ctx.guild.get_channel(feed["channel_id"])
-                state = "" if feed["enabled"] else " · ⏸ en veille"
+                state = "" if feed["enabled"] else " · ⏸ asleep"
                 lines.append(
                     f"`#{feed['id']}` **{feed['kind']}** · {feed['label'] or feed['target']} "
                     f"→ {channel.mention if channel else feed['channel_id']}{state}"
@@ -282,7 +282,7 @@ class cmdsocialalerts(commands.Cog):
         if action == "add":
             if not kind or kind.lower() not in KINDS or not rest:
                 await ctx.send(
-                    "Usage : `,alerts add <type> <cible> [#salon]`\n"
+                    "Usage: `,alerts add <type> <target> [#channel]`\n"
                     "Types : " + ", ".join(f"`{k}`" for k in KINDS)
                 )
                 return
@@ -293,7 +293,7 @@ class cmdsocialalerts(commands.Cog):
                 target = target.replace(f"<#{mention.id}>", "")
             target = target.strip()
             if not target:
-                await ctx.send("❌ Précisez la cible à suivre.")
+                await ctx.send("❌ Give the target to follow.")
                 return
 
             label = target
@@ -301,8 +301,8 @@ class cmdsocialalerts(commands.Cog):
                 resolved = await self.resolve_youtube(target)
                 if resolved is None:
                     await ctx.send(
-                        "❌ Chaîne YouTube introuvable. Donnez son identifiant `UC...`, "
-                        "son `@pseudo` ou l'URL de la chaîne."
+                        "❌ YouTube channel not found. Give its `UC...` id, its `@handle` "
+                        "or the URL of the channel."
                     )
                     return
                 target = resolved
@@ -317,21 +317,21 @@ class cmdsocialalerts(commands.Cog):
             items = await self.fetch_items(feed)
             if items is None:
                 await ctx.send(
-                    f"⚠️ Source ajoutée (`#{feed['id']}`) mais rien n'a pu être lu pour le "
-                    f"moment. Elle sera réessayée automatiquement."
+                    f"⚠️ Source added (`#{feed['id']}`) but nothing could be read for "
+                    f"now. It will be retried automatically."
                 )
                 return
             if not items:
                 self.update_feed(feed["id"], last_uid=feed["last_uid"] or "", last_check=time.time())
                 await ctx.send(
-                    f"✅ `#{feed['id']}` **{label}** suivie dans {channel.mention}. "
-                    f"Hors ligne pour le moment : le prochain direct sera annoncé."
+                    f"✅ `#{feed['id']}` **{label}** followed in {channel.mention}. "
+                    f"Offline for now: the next stream will be announced."
                 )
                 return
             self.update_feed(feed["id"], last_uid=items[0].uid, last_check=time.time())
             await ctx.send(
-                f"✅ `#{feed['id']}` **{label}** suivie dans {channel.mention}. "
-                f"Dernier élément repéré : *{items[0].title[:80]}*"
+                f"✅ `#{feed['id']}` **{label}** followed in {channel.mention}. "
+                f"Latest item found: *{items[0].title[:80]}*"
             )
 
         elif action == "remove":
@@ -339,9 +339,9 @@ class cmdsocialalerts(commands.Cog):
                 await ctx.send("Usage : `,alerts remove <id>`")
                 return
             if self.remove_feed(int(kind), ctx.guild.id):
-                await ctx.send("✅ Alerte supprimée.")
+                await ctx.send("✅ Alert deleted.")
             else:
-                await ctx.send("❌ Cette alerte n'existe pas.")
+                await ctx.send("❌ This alert does not exist.")
 
         elif action == "test":
             if not kind or not kind.isdigit():
@@ -349,14 +349,14 @@ class cmdsocialalerts(commands.Cog):
                 return
             feed = self.get_feed(int(kind), ctx.guild.id)
             if feed is None:
-                await ctx.send("❌ Cette alerte n'existe pas.")
+                await ctx.send("❌ This alert does not exist.")
                 return
             items = await self.fetch_items(feed)
             if items is None:
-                await ctx.send("❌ Rien n'a pu être lu depuis cette source.")
+                await ctx.send("❌ Nothing could be read from this source.")
                 return
             if not items:
-                await ctx.send("La source répond, mais aucun direct n'est en cours.")
+                await ctx.send("The source answers, but there is no stream right now.")
                 return
             await ctx.send(embed=self.build_embed(feed, items[0]))
 
@@ -366,7 +366,7 @@ class cmdsocialalerts(commands.Cog):
                 return
             feed = self.get_feed(int(kind), ctx.guild.id)
             if feed is None:
-                await ctx.send("❌ Cette alerte n'existe pas.")
+                await ctx.send("❌ This alert does not exist.")
                 return
             value = rest.strip()
             if value == "-":
@@ -379,7 +379,7 @@ class cmdsocialalerts(commands.Cog):
                 await ctx.send("Usage : `,alerts mention <id> <@role|everyone|->`")
                 return
             self.update_feed(feed["id"], mention=mention)
-            await ctx.send("✅ Mention enregistrée." if mention else "✅ Mention retirée.")
+            await ctx.send("✅ Mention saved." if mention else "✅ Mention removed.")
 
         else:
             await ctx.send("Actions : `list`, `add`, `remove`, `test`, `mention`.")

@@ -35,7 +35,7 @@ class TestFailureAnswer(unittest.TestCase):
         for action in (lambda: db.fetchone("SELECT ?", (10 ** 20,)), lambda: timedelta(minutes=10 ** 20)):
             with self.assertRaises(OverflowError) as caught:
                 action()
-            self.assertIn("trop grand", failure_answer(caught.exception, FakeHTTPError))
+            self.assertIn("too large", failure_answer(caught.exception, FakeHTTPError))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
--- Historique des transactions economiques (audit).
+-- History of the economy transactions (audit).
 CREATE TABLE IF NOT EXISTS transactions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id INTEGER,
@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Rappels persistants (remplacent le asyncio.sleep en memoire).
+-- Persistent reminders (replace the in-memory asyncio.sleep).
 CREATE TABLE IF NOT EXISTS reminders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS reminders (
     created_at REAL NOT NULL DEFAULT (unixepoch())
 );
 
--- Giveaways persistants avec participation par reaction.
+-- Persistent giveaways with participation by reaction.
 CREATE TABLE IF NOT EXISTS giveaways (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id INTEGER NOT NULL,
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS reaction_roles (
     UNIQUE (guild_id, message_id, emoji)
 );
 
--- Messages de bienvenue / depart.
+-- Welcome / leave messages.
 CREATE TABLE IF NOT EXISTS guild_settings (
     guild_id INTEGER PRIMARY KEY,
     welcome_enabled INTEGER NOT NULL DEFAULT 0,
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS guild_settings (
     leave_message TEXT
 );
 
--- Auto-moderation : mots bannis et config.
+-- Auto-moderation: banned words and config.
 CREATE TABLE IF NOT EXISTS automod_words (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id INTEGER NOT NULL,
@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS automod_config (
     log_channel_id INTEGER
 );
 
--- Langue par utilisateur / par serveur.
+-- Language per user / per server.
 CREATE TABLE IF NOT EXISTS user_lang (
     user_id INTEGER PRIMARY KEY,
     lang TEXT NOT NULL DEFAULT 'fr'
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS guild_lang (
     lang TEXT NOT NULL DEFAULT 'fr'
 );
 
--- Abonnements a la traduction automatique par salon.
+-- Subscriptions to the automatic translation per channel.
 CREATE TABLE IF NOT EXISTS translation_subs (
     user_id INTEGER NOT NULL,
     channel_id INTEGER NOT NULL,

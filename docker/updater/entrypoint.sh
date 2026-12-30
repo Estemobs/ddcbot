@@ -10,7 +10,7 @@ INTERVAL="${CHECK_INTERVAL:-60}"
 # .git so it survives updater restarts and is never tracked by git.
 DEPLOYED_FILE=".git/ddcbot-deployed-rev"
 
-echo "[updater] surveillance de la branche '${BRANCH}' toutes les ${INTERVAL}s"
+echo "[updater] watching branch '${BRANCH}' every ${INTERVAL}s"
 
 deploy() {
     docker compose build ddcbot \
@@ -20,17 +20,17 @@ deploy() {
 }
 
 while true; do
-    git fetch --quiet origin "${BRANCH}" || echo "[updater] échec du git fetch, nouvelle tentative dans ${INTERVAL}s"
+    git fetch --quiet origin "${BRANCH}" || echo "[updater] git fetch failed, retrying in ${INTERVAL}s"
 
     LOCAL_REV="$(git rev-parse HEAD || echo local)"
     REMOTE_REV="$(git rev-parse "origin/${BRANCH}" 2>/dev/null || echo unknown)"
 
     if [ "${LOCAL_REV}" != "${REMOTE_REV}" ] && [ "${REMOTE_REV}" != "unknown" ]; then
-        echo "[updater] nouvelle version détectée (${LOCAL_REV:0:7} -> ${REMOTE_REV:0:7}), mise à jour..."
+        echo "[updater] new version detected (${LOCAL_REV:0:7} -> ${REMOTE_REV:0:7}), updating..."
         if git merge --ff-only "origin/${BRANCH}"; then
             LOCAL_REV="${REMOTE_REV}"
         else
-            echo "[updater] échec du git merge --ff-only, nouvelle tentative dans ${INTERVAL}s"
+            echo "[updater] git merge --ff-only failed, retrying in ${INTERVAL}s"
         fi
     fi
 
@@ -40,9 +40,9 @@ while true; do
     if [ "${LOCAL_REV}" != "${DEPLOYED_REV}" ]; then
         if deploy; then
             echo "${LOCAL_REV}" > "${DEPLOYED_FILE}"
-            echo "[updater] bot et dashboard redémarrés sur ${LOCAL_REV:0:7}"
+            echo "[updater] bot and dashboard restarted on ${LOCAL_REV:0:7}"
         else
-            echo "[updater] échec du build/redémarrage sur ${LOCAL_REV:0:7}, nouvelle tentative dans ${INTERVAL}s"
+            echo "[updater] build/restart failed on ${LOCAL_REV:0:7}, retrying in ${INTERVAL}s"
         fi
     fi
 

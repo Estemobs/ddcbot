@@ -7,15 +7,15 @@ from mentions import asked_by
 
 
 class cmdnotes(commands.Cog):
-    """Gestion de notes/tags textuels par serveur.
+    """Text notes/tags, per server.
 
-    Commandes:
-    - addtag [titre] : ajoute une nouvelle note
-    - removetag [titre] : supprime une note existante
-    - tagedit [titre] : modifie le contenu d'une note existante
-    - tagrename [ancien_titre] [nouveau_titre] : renomme une note
-    - tag [titre] : affiche le contenu d'une note
-    - taglist : liste toutes les notes
+    Commands:
+    - addtag [title]: adds a new note
+    - removetag [title]: deletes an existing note
+    - tagedit [title]: changes the content of an existing note
+    - tagrename [old_title] [new_title]: renames a note
+    - tag [title]: shows the content of a note
+    - taglist: lists all the notes
     """
 
     def __init__(self, bot, db):
@@ -25,12 +25,12 @@ class cmdnotes(commands.Cog):
 
     @staticmethod
     def _gid(ctx_or_interaction) -> int:
-        """Guild courante, 0 en MP (les notes 0 sont les notes heritees/globales)."""
+        """Current guild, 0 in DMs (notes with 0 are the inherited/global notes)."""
         guild = getattr(ctx_or_interaction, "guild", None)
         return guild.id if guild else 0
 
     def get_note(self, guild_id: int, title: str):
-        """Note du serveur, avec repli sur les notes globales heritees (guild_id 0)."""
+        """Note of the server, falling back on the inherited global notes (guild_id 0)."""
         row = self.db.fetchone(
             "SELECT content FROM notes WHERE guild_id = ? AND title = ?", (guild_id, title)
         )
@@ -48,7 +48,7 @@ class cmdnotes(commands.Cog):
         )
 
     def delete_note(self, guild_id: int, title: str) -> bool:
-        """Supprime la note du serveur, sinon la note heritee du meme titre."""
+        """Delete the note of the server, otherwise the inherited note with the same title."""
         cur = self.db.execute(
             "DELETE FROM notes WHERE guild_id = ? AND title = ?", (guild_id, title)
         )
@@ -85,84 +85,84 @@ class cmdnotes(commands.Cog):
         try:
             return await self.bot.wait_for('message', check=check, timeout=timeout)
         except asyncio.TimeoutError:
-            await ctx.send("⏱️ Temps écoulé. La commande a été annulée.")
+            await ctx.send("⏱️ Timed out. The command was cancelled.")
             return None
 
     @commands.command()
     async def addtag(self, ctx, title: str):
-        """Ajoute une nouvelle note avec le titre et le contenu donnes."""
-        content = await self._prompt(ctx, "Entrez le contenu de la note :")
+        """Add a new note with the given title and content."""
+        content = await self._prompt(ctx, "Enter the content of the note:")
         if content is None:
             return
         async with self.lock:
             self.set_note(self._gid(ctx), title, content.content)
-        await ctx.send("✅ Note créée.")
+        await ctx.send("✅ Note created.")
 
     @commands.command()
     async def removetag(self, ctx, title: str):
-        """Supprime une note existante en utilisant son titre."""
+        """Delete an existing note by its title."""
         async with self.lock:
             if not self.delete_note(self._gid(ctx), title):
-                await ctx.send("❌ Note introuvable.")
+                await ctx.send("❌ Note not found.")
                 return
-        await ctx.send("✅ Note supprimée.")
+        await ctx.send("✅ Note deleted.")
 
     @commands.command()
     async def tagedit(self, ctx, title: str):
-        """Modifie le contenu d'une note existante en utilisant son titre."""
+        """Change the content of an existing note by its title."""
         if self.get_note(self._gid(ctx), title) is None:
-            await ctx.send("❌ Note introuvable.")
+            await ctx.send("❌ Note not found.")
             return
 
-        content = await self._prompt(ctx, "Entrez le nouveau contenu de la note :")
+        content = await self._prompt(ctx, "Enter the new content of the note:")
         if content is None:
             return
         async with self.lock:
             self.set_note(self._gid(ctx), title, content.content)
-        await ctx.send("✅ Note modifiée.")
+        await ctx.send("✅ Note changed.")
 
     @commands.command()
     async def tagrename(self, ctx, old_title: str, new_title: str):
-        """Modifie le nom d'une note."""
+        """Change the name of a note."""
         async with self.lock:
             if not self.rename_note(self._gid(ctx), old_title, new_title):
-                await ctx.send("❌ Note introuvable.")
+                await ctx.send("❌ Note not found.")
                 return
-        await ctx.send("✅ Note renommée.")
+        await ctx.send("✅ Note renamed.")
 
     @commands.command()
     async def tag(self, ctx, title: str):
-        """Affiche le contenu d'une note avec un titre donne."""
+        """Show the content of the note with the given title."""
         content = self.get_note(self._gid(ctx), title)
         if content is not None:
             await ctx.send(content, allowed_mentions=asked_by(content))
         else:
-            await ctx.send(f"❌ Aucune note trouvée avec le titre '{title}'.")
+            await ctx.send(f"❌ No note found with the title '{title}'.")
 
     @app_commands.command(name="tag")
-    @app_commands.describe(title="Le titre de la note")
+    @app_commands.describe(title="The title of the note")
     async def tag_slash(self, interaction: discord.Interaction, title: str):
-        """Affiche le contenu d'une note."""
+        """Show the content of a note."""
         content = self.get_note(self._gid(interaction), title)
         if content is not None:
             await interaction.response.send_message(content, allowed_mentions=asked_by(content))
         else:
-            await interaction.response.send_message(f"❌ Aucune note trouvée avec le titre '{title}'.")
+            await interaction.response.send_message(f"❌ No note found with the title '{title}'.")
 
     @commands.command()
     async def taglist(self, ctx):
-        """Affiche toutes les notes dans une liste organisee."""
+        """Show all the notes in a list."""
         titles = self.list_notes(self._gid(ctx))
-        description = "\n".join(titles) if titles else "(aucune note)"
-        embed = discord.Embed(title="Liste des notes", description=description, color=discord.Color.green())
+        description = "\n".join(titles) if titles else "(no note)"
+        embed = discord.Embed(title="List of notes", description=description, color=discord.Color.green())
         await ctx.send(embed=embed)
 
     @app_commands.command(name="taglist")
     async def taglist_slash(self, interaction: discord.Interaction):
-        """Affiche toutes les notes dans une liste organisee."""
+        """Show all the notes in a list."""
         titles = self.list_notes(self._gid(interaction))
-        description = "\n".join(titles) if titles else "(aucune note)"
-        embed = discord.Embed(title="Liste des notes", description=description, color=discord.Color.green())
+        description = "\n".join(titles) if titles else "(no note)"
+        embed = discord.Embed(title="List of notes", description=description, color=discord.Color.green())
         await interaction.response.send_message(embed=embed)
 
 

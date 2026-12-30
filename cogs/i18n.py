@@ -1,11 +1,11 @@
-"""Systeme de langues du bot.
+"""Language system of the bot.
 
-Resolution : langue du serveur d'abord (table guild_lang), puis langue de
-l'utilisateur (table user_lang), puis francais par defaut.
-Les messages non encore traduits retombent sur leur cle / le francais.
+Resolution: language of the server first (guild_lang table), then language of the
+user (user_lang table), then English by default.
+Messages not translated yet fall back on English, then on their key.
 """
 
-DEFAULT_LANG = "fr"
+DEFAULT_LANG = "en"
 LANGUAGES = ("fr", "en")
 
 STRINGS = {

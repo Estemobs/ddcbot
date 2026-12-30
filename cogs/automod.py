@@ -76,11 +76,11 @@ class cmdautomod(commands.Cog):
                 return True
         return False
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def automod(self, ctx, state: str = None):
-        """Active/désactive l'auto-mod (on/off) ou affiche la config."""
+        """Enable/disable the auto-mod (on/off) or show the config."""
         if state is None:
             await ctx.invoke(self.bot.get_command("automodconfig"))
             return
@@ -96,7 +96,7 @@ class cmdautomod(commands.Cog):
 
     @commands.command()
     async def automodconfig(self, ctx):
-        """Affiche la configuration de l'auto-mod."""
+        """Show the configuration of the auto-mod."""
         cfg = self.get_config(ctx.guild.id)
         log_channel = self.bot.get_channel(cfg["log_channel_id"]) if cfg["log_channel_id"] else None
         embed = discord.Embed(
@@ -112,7 +112,7 @@ class cmdautomod(commands.Cog):
 
     @commands.command(name="badword")
     async def badword(self, ctx, action: str, *, word: str = None):
-        """Gère les mots bannis : ,badword add <mot> / remove <mot> / list"""
+        """Manage the banned words: ,badword add <word> / remove <word> / list"""
         action = action.lower()
         if action == "list":
             words = self.list_words(ctx.guild.id)
@@ -127,7 +127,7 @@ class cmdautomod(commands.Cog):
             await ctx.send(embed=embed)
             return
         if not word:
-            await ctx.send("Syntaxe : `,badword add <mot>` / `,badword remove <mot>` / `,badword list`")
+            await ctx.send("Usage: `,badword add <word>` / `,badword remove <word>` / `,badword list`")
             return
         word = word.strip().lower()
         if action == "add":
@@ -139,9 +139,9 @@ class cmdautomod(commands.Cog):
             else:
                 await ctx.send(t(self.db, "automod_word_not_found", ctx.guild.id, ctx.author.id))
         else:
-            await ctx.send("Action invalide. Utilisez `add`, `remove` ou `list`.")
+            await ctx.send("Invalid action. Use `add`, `remove` or `list`.")
 
-    # --- écouteur ---
+    # --- listener ---
 
     @commands.Cog.listener()
     async def on_message(self, message):
@@ -174,7 +174,7 @@ class cmdautomod(commands.Cog):
                 try:
                     await channel.send(
                         f"🚫 **Auto-mod** — {message.author.mention} ({message.author.id})\n"
-                        f"Salon : {message.channel.mention}\nContenu : {message.content[:500]}"
+                        f"Channel: {message.channel.mention}\nContent: {message.content[:500]}"
                     )
                 except (discord.Forbidden, discord.HTTPException):
                     pass

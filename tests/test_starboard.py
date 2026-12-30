@@ -41,7 +41,7 @@ def _message(stars, emoji="⭐", bot=False, pinned=False, msg_id=1000):
     msg.guild = guild
     msg.author = author
     msg.pinned = pinned
-    msg.content = "Un message génial"
+    msg.content = "A great message"
     msg.attachments = []
     msg.created_at = None
     msg.jump_url = "https://discord.com/channels/1/60/1000"
@@ -59,22 +59,22 @@ class TestStarboard(unittest.TestCase):
     def run_async(self, coro):
         return asyncio.run(coro)
 
-    def test_count_stars_ignore_la_reaction_du_bot(self):
+    def test_count_stars_ignores_the_bot_reaction(self):
         msg = SimpleNamespace(reactions=[_reaction("⭐", 4, me=True), _reaction("👍", 9)])
         self.assertEqual(count_stars(msg, "⭐"), 3)
         self.assertEqual(count_stars(msg, "🌟"), 0)
 
-    def test_mise_a_jour_partielle_conserve_les_autres_champs(self):
+    def test_partial_update_keeps_the_other_fields(self):
         self.cog.update_starboard_config(GUILD, channel_id=BOARD, min_stars=3)
         self.cog.update_starboard_config(GUILD, emoji="⭐")
         cfg = self.cog.get_starboard_config(GUILD)
         self.assertEqual((cfg["channel_id"], cfg["min_stars"], cfg["emoji"]), (BOARD, 3, "⭐"))
 
-    def test_champ_inconnu_refuse(self):
+    def test_unknown_field_is_refused(self):
         with self.assertRaises(ValueError):
             self.cog.update_starboard_config(GUILD, inconnu=1)
 
-    def test_seuil_atteint_publie_puis_met_a_jour(self):
+    def test_reaching_the_threshold_posts_then_updates(self):
         self.cog.update_starboard_config(GUILD, channel_id=BOARD, emoji="⭐", min_stars=2)
         cfg = self.cog.get_starboard_config(GUILD)
 
@@ -93,7 +93,7 @@ class TestStarboard(unittest.TestCase):
         forwarded.edit.assert_awaited_once()
         self.assertEqual(self.cog.get_entry(GUILD, msg.id)["stars"], 3)
 
-    def test_reactions_simultanees_publient_une_seule_fois(self):
+    def test_simultaneous_reactions_post_only_once(self):
         self.cog.update_starboard_config(GUILD, channel_id=BOARD, emoji="⭐", min_stars=2)
         cfg = self.cog.get_starboard_config(GUILD)
         msg, board, forwarded = _message(stars=2)
@@ -110,7 +110,7 @@ class TestStarboard(unittest.TestCase):
         forwarded.edit.assert_awaited_once()
         self.assertEqual(self.cog._sync_locks, {})
 
-    def test_erreur_http_transitoire_ne_republie_pas(self):
+    def test_transient_http_error_does_not_repost(self):
         from unittest.mock import patch
 
         import cogs.starboard as sb
@@ -133,7 +133,7 @@ class TestStarboard(unittest.TestCase):
             self.run_async(self.cog.sync_message(msg, cfg))
         board.send.assert_not_called()
 
-    def test_sous_le_seuil_retire_l_entree(self):
+    def test_falling_below_the_threshold_removes_the_entry(self):
         self.cog.update_starboard_config(GUILD, channel_id=BOARD, emoji="⭐", min_stars=2)
         cfg = self.cog.get_starboard_config(GUILD)
         self.cog.save_entry(GUILD, 1000, 2, 9000)
@@ -142,7 +142,7 @@ class TestStarboard(unittest.TestCase):
         forwarded.delete.assert_awaited_once()
         self.assertIsNone(self.cog.get_entry(GUILD, 1000))
 
-    def test_messages_de_bot_et_epingles_exclus_par_defaut(self):
+    def test_bot_and_pinned_messages_are_excluded_by_default(self):
         self.cog.update_starboard_config(GUILD, channel_id=BOARD, emoji="⭐", min_stars=1)
         cfg = self.cog.get_starboard_config(GUILD)
         for kwargs in ({"bot": True}, {"pinned": True}):
@@ -150,7 +150,7 @@ class TestStarboard(unittest.TestCase):
             self.run_async(self.cog.sync_message(msg, cfg))
             board.send.assert_not_called()
 
-    def test_reaction_avec_un_autre_emoji_ignoree(self):
+    def test_reaction_with_another_emoji_is_ignored(self):
         self.cog.update_starboard_config(GUILD, channel_id=BOARD, emoji="⭐", min_stars=1)
         self.bot.user.id = 999
         payload = SimpleNamespace(guild_id=GUILD, user_id=1, emoji="🌟", channel_id=SOURCE, message_id=1000)

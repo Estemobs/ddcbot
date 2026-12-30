@@ -3,7 +3,7 @@
 Keep the context small: read only the section of `docs/architecture.md` you need.
 
 ## Stack
-- French-first Discord bot, `discord.py` (`commands.Bot`, prefix `,`). Cogs in `cogs/` (`cmd<Name>` classes), registered in `main.py`.
+- English-first Discord bot (French as a translation), `discord.py` (`commands.Bot`, prefix `,`). Cogs in `cogs/` (`cmd<Name>` classes), registered in `main.py`.
 - SQLite `data/ddcbot.sqlite3` via `data/db.py` (WAL, numbered migrations in `data/migrations/`); one `Database` injected into storage cogs.
 - FastAPI dashboard in `web_dashboard/` on the same DB; Docker compose with a self-updating `updater` service.
 - Design notes per feature (casino, shop, achievements, social alerts, tickets, i18n…): `docs/architecture.md`.
@@ -21,7 +21,7 @@ python -m compileall -q .
 ## Rules that break the build if forgotten
 - New admin-only command → `ADMIN_COMMANDS` in `admin.py` (single source of truth).
 - New command → `EXPECTED_COMMANDS` in `cogs/diagnostics.py`; new table → `EXPECTED_TABLES`.
-- Command names and aliases in English, replies in French (`tests/test_command_language.py`).
+- Everything in English: command names, aliases, replies; French only in the i18n dicts (`tests/test_command_language.py`).
 - Every dashboard setting also reachable from Discord via `settings_fields.py` (`tests/test_settings_fields.py`).
 - New dashboard page → one entry in `GUILD_MODULES` (`web_dashboard/main.py`) + its i18n keys.
 - No third-party API key, ever: keyless public endpoints only, otherwise do not build the feature.

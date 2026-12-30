@@ -59,7 +59,7 @@
       <div class="form-grid">
         <div class="form-group">
           <label>{{ t('embeds.name') }}</label>
-          <input type="text" name="name" id="f-name" required placeholder="reglement">
+          <input type="text" name="name" id="f-name" required placeholder="rules">
         </div>
         <div class="form-group">
           <label>{{ t('embeds.color') }}</label>
@@ -203,7 +203,7 @@
       });
     }
 
-    // Discord compte 6000 caracteres cumules, tous champs confondus.
+    // Discord counts 6000 characters in total, all fields together.
     var total = ['f-title', 'f-description', 'f-author', 'f-footer']
       .reduce(function (sum, id) { return sum + val(id).length; }, 0);
     (Array.isArray(fields) ? fields : []).forEach(function (f) {

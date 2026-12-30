@@ -1,4 +1,4 @@
--- Journalisation des erreurs du bot
+-- Log of the bot errors
 CREATE TABLE IF NOT EXISTS error_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id INTEGER,

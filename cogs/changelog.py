@@ -37,7 +37,7 @@ def _current_commit():
 
 
 class cmdchangelog(commands.Cog):
-    """Annonce les mises à jour du bot (nouveaux commits) dans un salon Discord."""
+    """Announce the bot updates (new commits) in a Discord channel."""
 
     def __init__(self, bot):
         self.bot = bot
@@ -85,7 +85,7 @@ class cmdchangelog(commands.Cog):
 
         description = "\n".join(f"`{line}`" for line in commits)
         embed = discord.Embed(
-            title="🚀 DDCBot mis à jour",
+            title="🚀 DDCBot updated",
             description=description,
             color=discord.Color.blurple(),
         )
@@ -93,20 +93,20 @@ class cmdchangelog(commands.Cog):
 
     @commands.command()
     async def changelog(self, ctx, count: int = 5):
-        """Affiche les derniers commits déployés sur le bot."""
+        """Show the latest commits deployed on the bot."""
         count = max(1, min(count, MAX_COMMITS))
         commits = _git_log(count)
         if not commits:
-            await ctx.send("Historique Git indisponible.")
+            await ctx.send("Git history unavailable.")
             return
         description = "\n".join(f"`{line}`" for line in commits)
-        embed = discord.Embed(title="Derniers changements", description=description, color=discord.Color.blurple())
+        embed = discord.Embed(title="Latest changes", description=description, color=discord.Color.blurple())
         embed.set_footer(text=f"Commit {bot_version()}")
         await ctx.send(embed=embed)
 
     @commands.command()
     async def version(self, ctx):
-        """Affiche le hash du commit actuellement deploye."""
+        """Show the hash of the commit currently deployed."""
         await ctx.send(f"DDCBot commit `{bot_version()}`")
 
 

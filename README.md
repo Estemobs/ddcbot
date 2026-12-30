@@ -1,115 +1,117 @@
-# Fork du dépôt Estemobs/ddcbot
+# Fork of the Estemobs/ddcbot repository
 
 # DDCBot 🤖
 
 [![Tests](https://github.com/Estemobs/ddcbot/actions/workflows/tests.yml/badge.svg)](https://github.com/Estemobs/ddcbot/actions/workflows/tests.yml)
-[![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue.svg)](LICENSE)
+[![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](requirements.txt)
 [![discord.py](https://img.shields.io/badge/discord.py-2.7.1-5865F2.svg)](https://github.com/Rapptz/discord.py)
 
-Bot Discord francophone tout-en-un : modération, économie/travail, mini-jeux, notifications RSS, logs, notes/tags, assistant IA, auto-moderation par IA, tickets de support, webhooks, mode lockdown et auto-diagnostic — le tout piloté par des panneaux d'administration en un clic ou via un dashboard web.
+All-in-one Discord bot: moderation, economy/work, mini-games, RSS notifications, logs, notes/tags, AI assistant, AI auto-moderation, support tickets, webhooks, lockdown mode and self-diagnostic — all driven by one-click admin panels or a web dashboard.
 
 <p align="center">
-  <img src="docs/images/panel-preview.png" alt="Aperçu du panneau de modération DDCBot" width="720">
+  <img src="docs/images/panel-preview.png" alt="Preview of the DDCBot moderation panel" width="720">
 </p>
 
-## Sommaire
+## Contents
 
-- [Fonctionnalités](#fonctionnalités)
-- [Dashboard Web](#dashboard-web)
-- [Démarrage rapide avec Docker (recommandé)](#démarrage-rapide-avec-docker-recommandé)
-- [Auto-mise à jour](#auto-mise-à-jour)
-- [Installation manuelle (venv)](#installation-manuelle-venv)
+- [Features](#features)
+- [Web dashboard](#web-dashboard)
+- [Quick start with Docker (recommended)](#quick-start-with-docker-recommended)
+- [Auto-update](#auto-update)
+- [Manual installation (venv)](#manual-installation-venv)
 - [Configuration](#configuration)
-- [Commandes](#commandes)
-- [Développement](#développement)
-- [Licence](#licence)
-- [État du projet](#état-du-projet)
+- [Commands](#commands)
+- [Development](#development)
+- [Project status](#project-status)
+- [License](#license)
 
-## Fonctionnalités
+## Features
 
 | Module | Description |
 |---|---|
-| 🛡️ **Modération** | avertissements, sanctions, verrouillage de salons, panneau `,modpanel` |
-| 💰 **Économie** | soldes, classement, transferts, historique `,transactions`, panneau `,ecopanel` |
-| 💼 **Travail & revenus** | `,work` (config par serveur), revenus liés aux rôles, panneau `,incomepanel` |
-| 🎮 **Mini-jeux & loot** | boutique, lots, quêtes, giveaways par réaction, panneau `,gamepanel` |
-| 📰 **Notifications RSS** | suivi de sorties d'épisodes/animes via `,subscribe` (aiohttp + HTTPS) |
-| 📝 **Notes & tags** | mémos textuels par serveur (`,addtag`, `,tag`, ...) |
-| 🧠 **Assistant IA** | réponses et OCR via `g4f` / `easyocr`, rate-limit par utilisateur |
-| 📋 **Logs** | salons et catégories de logs configurables par serveur, panneau `,logspanel` |
-| 🌐 **Traduction** | `/translate` (éphémère, visible uniquement par l'auteur), langues `,lang`/`,guildlang` (fr/en) |
-| 🎭 **Reaction roles** | attribue un rôle par réaction (`reactrole`) |
-| 📈 **Leveling** | XP par message, `,rank`, `,levels`, config `,xpconfig` |
-| 👋 **Accueil** | messages de bienvenue/départ avec placeholders `,setwelcome`/`,setleave` |
-| 🚫 **Auto-mod** | filtre de mots bannis (`,automod`, `,badword`) |
-| ⏰ **Rappels** | `,rmd` persisté en base, `,reminders`, `,rmcancel` |
-| 🩺 **Auto-diagnostic** | `,selftest` vérifie commandes, cogs, modules et tables SQLite |
-| 🔄 **Changelog auto** | annonce les mises à jour du bot dans un salon Discord |
-| 🛡️ **AI-Moderation** | modération intelligente par IA (g4f), détection de contenu toxique, actions automatiques `,aimod` |
-| 🎫 **Tickets** | système de tickets de support avec salons privés et archivage `,ticket`, `,closeticket` |
-| 🔗 **Webhooks** | notifications automatiques vers webhooks Discord pour joins/bans/warnings `,webhookset` |
-| 🔒 **Lockdown** | mode urgence : verrouillage rapide de tous les salons `,lockdown`, `,unlockdown` |
+| 🛡️ **Moderation** | warnings, sanctions, channel locking, `,modpanel` panel |
+| 💰 **Economy** | balances, leaderboard, transfers, `,transactions` history, `,ecopanel` panel |
+| 💼 **Work & income** | `,work` (configured per server), income linked to roles, `,incomepanel` panel |
+| 🎮 **Mini-games & loot** | shop, prizes, quests, giveaways by reaction, `,gamepanel` panel |
+| 📰 **RSS notifications** | follows episode/anime releases with `,subscribe` (aiohttp + HTTPS) |
+| 📝 **Notes & tags** | text notes per server (`,addtag`, `,tag`, ...) |
+| 🧠 **AI assistant** | answers and OCR with `g4f` / `easyocr`, rate limit per user |
+| 📋 **Logs** | log channels and categories configurable per server, `,logspanel` panel |
+| 🌐 **Translation** | `/translate` (ephemeral, only visible to its author), `,lang`/`,guildlang` languages (fr/en) |
+| 🎭 **Reaction roles** | assigns a role by reaction (`reactrole`) |
+| 📈 **Leveling** | XP per message, `,rank`, `,levels`, `,xpconfig` configuration |
+| 👋 **Welcome** | welcome/leave messages with placeholders `,setwelcome`/`,setleave` |
+| 🚫 **Auto-mod** | filter of banned words (`,automod`, `,badword`) |
+| ⏰ **Reminders** | `,rmd` kept in the database, `,reminders`, `,rmcancel` |
+| 🩺 **Self-diagnostic** | `,selftest` checks commands, cogs, modules and SQLite tables |
+| 🔄 **Automatic changelog** | announces the bot updates in a Discord channel |
+| 🛡️ **AI moderation** | smart moderation with AI (g4f), detection of toxic content, automatic actions `,aimod` |
+| 🎫 **Tickets** | support ticket system with private channels and archiving `,ticket`, `,closeticket` |
+| 🔗 **Webhooks** | automatic notifications to Discord webhooks for joins/bans/warnings `,webhookset` |
+| 🔒 **Lockdown** | emergency mode: quickly locks all the channels `,lockdown`, `,unlockdown` |
 
 <p align="center">
-  <img src="docs/images/selftest-preview.png" alt="Exemple de sortie de ,selftest" width="600">
+  <img src="docs/images/selftest-preview.png" alt="Example of the output of ,selftest" width="600">
 </p>
 
-## Dashboard Web
+The bot answers in English by default. The messages listed in `cogs/i18n.py` and the web dashboard are also available in French: `,guildlang fr` for a server, `,lang fr` for yourself.
 
-DDCBot inclut un dashboard web d'administration basé sur FastAPI, accessible via un navigateur. Il permet de gérer toutes les configurations du bot sans passer par Discord.
+## Web dashboard
 
-### Fonctionnalités du dashboard
+DDCBot includes an admin web dashboard built with FastAPI, used from a browser. It manages all the configurations of the bot without going through Discord.
 
-- **Accueil** : statistiques globales (serveurs, comptes, transactions, warnings)
-- **Économie** : configuration, soldes, ajouter/retirer de l'argent, historique des transactions
-- **Moderation** : configuration des warns, auto-timeout, reset par utilisateur
-- **Leveling** : configuration XP/cooldown, classement, reset
-- **Welcome/Leave** : messages de bienvenue/départ avec placeholders
-- **AutoMod** : activation, gestion des mots bannis
-- **Logs** : configuration des canaux et catégories
-- **Notes** : CRUD complet des notes
-- **Transactions** : historique global
-- **Reminders** : rappels en attente
-- **Giveaways** : actifs et terminés
-- **API JSON** : `/api/guilds`, `/api/guild/{id}/economy`, `/api/stats`
+### Dashboard features
 
-### Lancement du dashboard
+- **Home**: global statistics (servers, accounts, transactions, warnings)
+- **Economy**: configuration, balances, add/remove money, transaction history
+- **Moderation**: warning configuration, auto-timeout, reset per user
+- **Leveling**: XP/cooldown configuration, leaderboard, reset
+- **Welcome/Leave**: welcome/leave messages with placeholders
+- **AutoMod**: activation, management of the banned words
+- **Logs**: configuration of the channels and categories
+- **Notes**: full CRUD of the notes
+- **Transactions**: global history
+- **Reminders**: pending reminders
+- **Giveaways**: running and ended
+- **JSON API**: `/api/guilds`, `/api/guild/{id}/economy`, `/api/stats`
 
-Le dashboard démarre automatiquement avec Docker (service `dashboard`). Pour le lancer manuellement :
+### Starting the dashboard
+
+The dashboard starts automatically with Docker (`dashboard` service). To start it by hand:
 
 ```bash
 python -m web_dashboard.main
 ```
 
-### Authentification (obligatoire)
+### Authentication (required)
 
-Le dashboard donne la main sur toute la configuration du bot : il **refuse de servir
-les pages (HTTP 503) tant que `DASHBOARD_TOKEN` n'est pas défini** dans `.env`.
-Générez un token long et aléatoire, par exemple :
+The dashboard gives control over the whole configuration of the bot: it **refuses to serve
+the pages (HTTP 503) as long as `DASHBOARD_TOKEN` is not set** in `.env`.
+Generate a long random token, for example:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-- Connexion par formulaire (cookie de session 24 h) ou en-tête `X-API-Key`
-  (`DASHBOARD_TOKEN` ou `DASHBOARD_API_KEY`) pour l'API JSON.
-- Pour un usage strictement local sans mot de passe : `DASHBOARD_ALLOW_NO_AUTH=1`.
+- Login with a form (24 h session cookie) or with the `X-API-Key` header
+  (`DASHBOARD_TOKEN` or `DASHBOARD_API_KEY`) for the JSON API.
+- For a strictly local use without a password: `DASHBOARD_ALLOW_NO_AUTH=1`.
 
-Le dashboard sera accessible sur `http://<IP>:<DASHBOARD_PORT>` (par défaut `http://localhost:8080`).
+The dashboard is available at `http://<IP>:<DASHBOARD_PORT>` (`http://localhost:8080` by default).
 
-### Configuration du dashboard
+### Dashboard configuration
 
-Dans le fichier `.env` :
+In the `.env` file:
 
 ```dotenv
-DASHBOARD_HOST=0.0.0.0    # Adresse d'écoute (0.0.0.0 = toutes les interfaces)
-DASHBOARD_PORT=8080        # Port du dashboard
+DASHBOARD_HOST=0.0.0.0    # Listening address (0.0.0.0 = all the interfaces)
+DASHBOARD_PORT=8080        # Port of the dashboard
 ```
 
-## Démarrage rapide avec Docker (recommandé)
+## Quick start with Docker (recommended)
 
-Prérequis : [Docker](https://docs.docker.com/get-docker/) et le plugin Compose (`docker compose version`).
+Requirements: [Docker](https://docs.docker.com/get-docker/) and the Compose plugin (`docker compose version`).
 
 ```bash
 git clone https://github.com/Estemobs/ddcbot.git
@@ -117,68 +119,68 @@ cd ddcbot
 cp .env.example .env
 ```
 
-Éditez `.env` et renseignez au minimum :
+Edit `.env` and fill in at least:
 
 ```dotenv
-DDC_TOKEN=votre_token_discord
-PROJECT_DIR=/chemin/absolu/vers/ddcbot   # ex: /home/vous/ddcbot
+DDC_TOKEN=your_discord_token
+PROJECT_DIR=/absolute/path/to/ddcbot   # e.g. /home/you/ddcbot
 ```
 
-> `PROJECT_DIR` doit être le chemin **absolu sur la machine hôte** vers ce dossier cloné : le service d'auto-update pilote le démon Docker de l'hôte via `docker.sock`, il a donc besoin du vrai chemin hôte pour monter les volumes correctement.
+> `PROJECT_DIR` must be the **absolute path on the host machine** to this cloned folder: the auto-update service drives the Docker daemon of the host through `docker.sock`, so it needs the real host path to mount the volumes correctly.
 
-Puis lancez tout :
+Then start everything:
 
 ```bash
 docker compose up -d
 ```
 
-Deux services démarrent :
+Three services start:
 
-- `ddcbot` : le bot lui-même
-- `dashboard` : le dashboard web d'administration (port configurable via `DASHBOARD_PORT`)
-- `updater` : surveille le dépôt Git et redéploie automatiquement le bot dès qu'un nouveau commit est poussé (voir ci-dessous)
+- `ddcbot`: the bot itself
+- `dashboard`: the admin web dashboard (port configurable with `DASHBOARD_PORT`)
+- `updater`: watches the Git repository and redeploys the bot automatically as soon as a new commit is pushed (see below)
 
-Suivre les logs :
+Follow the logs:
 
 ```bash
 docker compose logs -f ddcbot
 ```
 
-## Auto-mise à jour
+## Auto-update
 
-Le service `updater` (défini dans [docker-compose.yml](docker-compose.yml) and [docker/updater](docker/updater)) :
+The `updater` service (defined in [docker-compose.yml](docker-compose.yml) and [docker/updater](docker/updater)):
 
-1. vérifie toutes les `CHECK_INTERVAL` secondes (60s par défaut) si la branche `GIT_BRANCH` (par défaut `master`) a avancé sur GitHub ;
-2. si oui : `git pull`, reconstruit l'image `ddcbot` et la redémarre (`docker compose up -d ddcbot`) ;
-3. au redémarrage, le bot compare le commit courant au dernier commit annoncé et poste automatiquement un résumé des changements (`git log`) dans le salon Discord défini par `CHANGELOG_CHANNEL_ID` (optionnel — laissez vide pour désactiver l'annonce Discord, la commande `,changelog` reste disponible manuellement).
+1. checks every `CHECK_INTERVAL` seconds (60s by default) whether the `GIT_BRANCH` branch (`master` by default) moved forward on GitHub;
+2. if so: `git pull`, rebuilds the `ddcbot` image and restarts it (`docker compose up -d ddcbot`);
+3. at startup, the bot compares the current commit with the last announced one and automatically posts a summary of the changes (`git log`) in the Discord channel set by `CHANGELOG_CHANNEL_ID` (optional — leave it empty to turn the Discord announcement off, the `,changelog` command stays available).
 
-Aucun webhook public n'est requis : la surveillance se fait par sondage (polling) du dépôt distant, ce qui fonctionne même en auto-hébergement derrière un NAT.
+No public webhook is needed: the remote repository is polled, which works even when self-hosting behind a NAT.
 
-## Installation manuelle (venv)
+## Manual installation (venv)
 
-Pour du développement local sans Docker :
+For local development without Docker:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-# optionnel : dépendances du dashboard web
+# optional: dependencies of the web dashboard
 pip install -r requirements-dashboard.txt
 ```
 
-Configuration du token — deux options équivalentes :
+Token configuration — two equivalent options:
 
-- variable d'environnement `DDC_TOKEN` (utilisée en priorité) ; ou
-- fichier `secrets.json` à la racine du projet :
+- `DDC_TOKEN` environment variable (used first); or
+- `secrets.json` file at the root of the project:
 
 ```json
 {
-  "ddc_token": "VOTRE_TOKEN_DISCORD"
+  "ddc_token": "YOUR_DISCORD_TOKEN"
 }
 ```
 
-Lancement :
+Start:
 
 ```bash
 python main.py
@@ -186,40 +188,40 @@ python main.py
 
 ## Configuration
 
-| Fichier / variable | Rôle |
+| File / variable | Role |
 |---|---|
-| `DDC_TOKEN` (env) ou `secrets.json` | Token du bot Discord |
-| `CHANGELOG_CHANNEL_ID` (env) | Salon où poster le changelog automatique (optionnel) |
-| `DASHBOARD_HOST`, `DASHBOARD_PORT` (env) | Adresse et port du dashboard web (optionnel) |
-| `PROJECT_DIR`, `GIT_BRANCH`, `CHECK_INTERVAL` (env) | Utilisés uniquement par `docker-compose.yml` / le service `updater` |
-| Tables `permission_config`, `moderation_config`, `economy_config`, `logs_config`, `ai_moderation_config`, `ticket_config`, `webhook_config`, `lockdown_config`, ... | Configuration par serveur, gérée via les panneaux `,*panel` |
+| `DDC_TOKEN` (env) or `secrets.json` | Token of the Discord bot |
+| `CHANGELOG_CHANNEL_ID` (env) | Channel where the automatic changelog is posted (optional) |
+| `DASHBOARD_HOST`, `DASHBOARD_PORT` (env) | Address and port of the web dashboard (optional) |
+| `PROJECT_DIR`, `GIT_BRANCH`, `CHECK_INTERVAL` (env) | Only used by `docker-compose.yml` / the `updater` service |
+| `permission_config`, `moderation_config`, `economy_config`, `logs_config`, `ai_moderation_config`, `ticket_config`, `webhook_config`, `lockdown_config`, ... tables | Configuration per server, managed with the `,*panel` panels |
 
-Toutes les données du bot vivent dans une base **SQLite** unique, `data/ddcbot.sqlite3`, créée automatiquement au premier lancement (schéma défini dans [data/migrations/0001_initial.sql](data/migrations/0001_initial.sql)). Ce fichier est volontairement exclu du dépôt (`.gitignore`) : il contient de vrais identifiants de serveur/salon Discord et des soldes réels, et ne doit jamais être commité, pour éviter qu'un `git reset`/`git pull` n'écrasse les données réelles d'un serveur.
+All the data of the bot lives in a single **SQLite** database, `data/ddcbot.sqlite3`, created automatically at the first start (schema defined in [data/migrations/0001_initial.sql](data/migrations/0001_initial.sql)). This file is deliberately kept out of the repository (`.gitignore`): it contains real Discord server/channel ids and real balances, and must never be committed, so that a `git reset`/`git pull` cannot overwrite the real data of a server.
 
-## Commandes
+## Commands
 
-Liste complète et à jour dans Discord via `,help`. Pour vérifier que toutes les commandes et fichiers requis sont bien en place : `,selftest` (ou `,selftest deep` pour un contrôle approfondi). `,version` affiche le hash du commit déployé ; `,changelog` affiche les derniers commits.
+Full and up-to-date list in Discord with `,help`. To check that all the required commands and files are in place: `,selftest` (or `,selftest deep` for a thorough check). `,version` shows the hash of the deployed commit; `,changelog` shows the latest commits.
 
 ## Versioning
 
-Le seul numéro de version du bot est le **hash du commit** de la branche déployée (HEAD). Il est affiché dans Discord via `,version` (et en pied de page de `,help` / `,changelog`), et correspond exactement au commit visible sur le miroir GitHub (`git rev-parse HEAD`). Aucun fichier de version n'est maintenu à la main.
+The only version number of the bot is the **commit hash** of the deployed branch (HEAD). It is shown in Discord with `,version` (and in the footer of `,help` / `,changelog`), and matches exactly the commit visible on the GitHub mirror (`git rev-parse HEAD`). No version file is maintained by hand.
 
-## Développement
+## Development
 
 ```bash
-flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics   # erreurs bloquantes (CI)
-python -m compileall -q .                                            # vérification de syntaxe
-pytest -q                                                             # suite de tests
+flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics   # blocking errors (CI)
+python -m compileall -q .                                            # syntax check
+pytest -q                                                             # test suite
 ```
 
-Les cogs vivent dans [cogs/](cogs/) et la base SQLite / ses migrations dans [data/](data/) ; `main.py` reste à la racine. Voir [docs/architecture.md](docs/architecture.md) pour le détail de l'architecture (cogs, persistance SQLite, gate admin, diagnostics).
+The cogs live in [cogs/](cogs/) and the SQLite database / its migrations in [data/](data/); `main.py` stays at the root. See [docs/architecture.md](docs/architecture.md) for the details of the architecture (cogs, SQLite persistence, admin gate, diagnostics).
 
-## État du projet
+## Project status
 
-Version actuelle — les modules décrits ci-dessus sont livrés.
-Aucun ticket fonctionnel ouvert ; les mises à jour de dépendances sont automatisées par Renovate.
-Conformément à la section Versioning, la version déployée reste identifiée par le hash du commit.
+Current version — the modules described above are delivered.
+No open feature ticket; dependency updates are automated by Renovate.
+As explained in Versioning, the deployed version is identified by the commit hash.
 
-## Licence
+## License
 
-Ce projet est sous licence [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html) (GPL-3.0) : vous pouvez l'utiliser, le modifier et le redistribuer librement, à condition que toute version modifiée ou distribuée reste sous GPL-3.0 avec le code source. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
+This project is under the [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html) (GPL-3.0): you can use, modify and redistribute it freely, provided that any modified or distributed version stays under GPL-3.0 with the source code. See the [LICENSE](LICENSE) file for more details.

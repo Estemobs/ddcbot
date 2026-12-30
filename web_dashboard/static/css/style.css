@@ -11,7 +11,7 @@
   --bg-input: #1b2032;
   --bg-hover: rgba(255, 255, 255, 0.05);
 
-  /* Texte */
+  /* Text */
   --text-primary: #eef0f7;
   --text-secondary: #9ba1b8;
   --text-muted: #6b7189;
@@ -93,7 +93,7 @@ body {
   font-feature-settings: 'cv11', 'ss01';
 }
 
-/* Halo decoratif en haut de page */
+/* Decorative halo at the top of the page */
 body::before {
   content: '';
   position: fixed;
@@ -281,7 +281,7 @@ svg.i {
 .sidebar-footer .btn { flex: 1; justify-content: center; }
 
 /* ==========================================================================
-   Layout : topbar + contenu
+   Layout : topbar + content
    ========================================================================== */
 
 .topbar {
@@ -356,7 +356,7 @@ svg.i {
 }
 
 /* ==========================================================================
-   En-tetes de page
+   Page headers
    ========================================================================== */
 
 .page-header { margin-bottom: 26px; }
@@ -373,7 +373,7 @@ svg.i {
   margin-top: 5px;
 }
 
-/* Hero (accueil) */
+/* Hero (home) */
 .hero {
   position: relative;
   overflow: hidden;
@@ -511,7 +511,7 @@ svg.i {
 }
 
 /* ==========================================================================
-   Grille de modules / serveurs
+   Grid of modules / servers
    ========================================================================== */
 
 .tile-grid {
@@ -596,8 +596,8 @@ svg.i {
 }
 .tile:hover .tile-foot .go { color: var(--accent-soft); }
 
-/* Avatar de serveur : <img> quand le bot a synchronise l'icone Discord,
-   <span> avec l'icone generique sinon. */
+/* Server avatar: <img> when the bot synced the Discord icon,
+   <span> with the generic icon otherwise. */
 .guild-avatar {
   width: 44px;
   height: 44px;
@@ -619,7 +619,7 @@ img.guild-avatar {
   background: var(--bg-elevated);
 }
 
-/* En-tete de serveur dans la nav laterale */
+/* Server header in the side nav */
 .sidebar-guild {
   display: flex;
   align-items: center;
@@ -643,7 +643,7 @@ img.guild-avatar {
 .sidebar nav a .guild-avatar { border-radius: 7px; box-shadow: none; }
 
 /* ==========================================================================
-   Formulaires
+   Forms
    ========================================================================== */
 
 .form-grid {
@@ -704,7 +704,7 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.5; }
   margin-top: 5px;
 }
 
-/* Rangees a bascule */
+/* Toggle rows */
 .toggle-row {
   display: flex;
   align-items: center;
@@ -773,7 +773,7 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.5; }
 }
 
 /* ==========================================================================
-   Boutons
+   Buttons
    ========================================================================== */
 
 .btn {
@@ -927,7 +927,7 @@ tr:hover td { background: var(--bg-hover); }
   border-color: var(--border);
 }
 
-/* Badge purement informatif : pas de pastille de statut */
+/* Purely informative badge: no status dot */
 .tag-hint::before { display: none; }
 .tag-hint {
   background: transparent;
@@ -936,7 +936,7 @@ tr:hover td { background: var(--bg-hover); }
   font-weight: 500;
 }
 
-/* Liste de mots (automod) */
+/* Word list (automod) */
 .word-list {
   display: flex;
   flex-wrap: wrap;
@@ -1024,7 +1024,7 @@ tr:hover td { background: var(--bg-hover); }
   text-align: left;
 }
 
-/* Bloc repliable (API) */
+/* Collapsible block (API) */
 details.disclosure summary {
   cursor: pointer;
   list-style: none;
@@ -1068,7 +1068,7 @@ details.disclosure[open] summary .chev { transform: rotate(90deg); }
 }
 
 /* ==========================================================================
-   Page de connexion
+   Login page
    ========================================================================== */
 
 .login-wrap {
@@ -1219,7 +1219,7 @@ details.disclosure[open] summary .chev { transform: rotate(90deg); }
 }
 
 /* ==========================================================================
-   Casino : apercu du defilement des rouleaux
+   Casino : preview of the spinning reels
    ========================================================================== */
 
 .reel-preview {
@@ -1257,14 +1257,14 @@ details.disclosure[open] summary .chev { transform: rotate(90deg); }
   letter-spacing: 0.02em;
 }
 
-/* Le defilement est purement decoratif : on le coupe si l'utilisateur a
-   demande moins d'animations (la regle globale ne couvre pas le JS qui relance). */
+/* The spinning is purely decorative: it is turned off if the user asked for
+   fewer animations (the global rule does not cover the JS that restarts it). */
 @media (prefers-reduced-motion: reduce) {
   .reel-line.spin { animation: none; }
 }
 
 /* ==========================================================================
-   Editeur d'embeds : formulaire a gauche, apercu fidele a Discord a droite
+   Embed editor: form on the left, Discord-like preview on the right
    ========================================================================== */
 
 .embed-editor {
@@ -1336,7 +1336,7 @@ details.disclosure[open] summary .chev { transform: rotate(90deg); }
 .embed-thumb { width: 76px; height: 76px; object-fit: cover; border-radius: 5px; flex-shrink: 0; }
 .embed-footer { margin-top: 10px; font-size: 0.76rem; color: var(--text-muted); }
 
-/* Grille des emojis du serveur */
+/* Grid of the server emojis */
 .emoji-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
@@ -1361,7 +1361,7 @@ details.disclosure[open] summary .chev { transform: rotate(90deg); }
   .embed-editor { grid-template-columns: 1fr; }
 }
 
-/* Conditions d'acces d'un jeu : une seule suffit au joueur */
+/* Access conditions of a game: one is enough for the player */
 .access-choices {
   display: flex;
   flex-wrap: wrap;

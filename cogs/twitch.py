@@ -1,21 +1,21 @@
-"""Alertes Twitch, sans aucune cle d'API.
+"""Twitch alerts, without any API key.
 
-L'ancienne version demandait un client_id et un client_secret Twitch par serveur
-(console developpeur, OAuth, rafraichissement de jeton). Le cog interroge
-desormais le endpoint GraphQL public de twitch.tv, celui qu'utilise le site
-lui-meme : aucun compte, aucune cle, rien a configurer cote utilisateur.
+The old version asked for a Twitch client_id and client_secret per server
+(developer console, OAuth, token refresh). The cog now queries the public GraphQL
+endpoint of twitch.tv, the one used by the website itself: no account, no key,
+nothing to configure on the user side.
 
-`TWITCH_WEB_CLIENT_ID` n'est pas une cle personnelle : c'est l'identifiant du
-client web public de Twitch, le meme pour tout le monde et connu publiquement
-(streamlink et yt-dlp s'en servent). Il est ici en dur, comme une URL.
+`TWITCH_WEB_CLIENT_ID` is not a personal key: it is the id of Twitch's public web
+client, the same for everyone and publicly known (streamlink and yt-dlp use it).
+It is hard-coded here, like a URL.
 
-Commandes :
-  ,twitchconfig channel #salon   — ou annoncer les directs
-  ,twitchconfig add <chaine>     — suivre une chaine
-  ,twitchconfig remove <chaine>  — arreter de la suivre
-  ,twitchconfig list             — chaines suivies
-  ,twitchconfig enable|disable   — activer les alertes
-  ,twitch status [chaine]        — etat des alertes, ou d'une chaine
+Commands:
+  ,twitchconfig channel #channel  — where to announce the streams
+  ,twitchconfig add <channel>     — follow a channel
+  ,twitchconfig remove <channel>  — stop following it
+  ,twitchconfig list              — followed channels
+  ,twitchconfig enable|disable    — turn the alerts on or off
+  ,twitch status [channel]        — state of the alerts, or of a channel
 """
 
 import asyncio
@@ -35,10 +35,10 @@ _STREAM_QUERY = (
 
 
 def preview_url(stream: dict, width: int = 640, height: int = 360) -> str:
-    """URL de l'apercu du direct.
+    """URL of the stream preview.
 
-    Twitch renvoie un gabarit contenant {width}/{height} : laisse tel quel,
-    Discord refuse l'image.
+    Twitch returns a template containing {width}/{height}: left as is, Discord
+    refuses the image.
     """
     raw = (stream or {}).get("previewImageURL") or ""
     return raw.replace("{width}", str(width)).replace("{height}", str(height))
@@ -125,10 +125,10 @@ class cmdtwitch(commands.Cog):
             (guild_id, 0, user_login, title, url, stream_id),
         )
 
-    # --- acces Twitch, sans cle ---
+    # --- Twitch access, without a key ---
 
     async def fetch_channel(self, user_login: str):
-        """Etat d'une chaine. None si elle n'existe pas, `stream` None si hors ligne."""
+        """State of a channel. None if it does not exist, `stream` None if offline."""
         session = await self._http()
         payload = {"query": _STREAM_QUERY % user_login.lower()}
         try:
@@ -143,7 +143,7 @@ class cmdtwitch(commands.Cog):
         return (data.get("data") or {}).get("user")
 
     async def is_live(self, user_login: str):
-        """Renvoie le direct en cours, ou None."""
+        """Return the current stream, or None."""
         user = await self.fetch_channel(user_login)
         if not user:
             return None
@@ -159,12 +159,12 @@ class cmdtwitch(commands.Cog):
         embed = discord.Embed(
             title=stream.get("title") or "En direct",
             url=url,
-            description=f"🔴 **{name}** est en direct !",
+            description=f"🔴 **{name}** is live!",
             color=discord.Color.purple(),
         )
         game = (stream.get("game") or {}).get("name")
         if game:
-            embed.add_field(name="Jeu", value=game, inline=True)
+            embed.add_field(name="Game", value=game, inline=True)
         if stream.get("viewersCount") is not None:
             embed.add_field(name="Spectateurs", value=str(stream["viewersCount"]), inline=True)
         if user.get("profileImageURL"):
@@ -175,7 +175,7 @@ class cmdtwitch(commands.Cog):
         embed.set_footer(text="Twitch")
         return embed
 
-    # --- boucle d'annonce ---
+    # --- announcement loop ---
 
     async def check_streams(self):
         guilds = self.db.fetchall(
@@ -212,7 +212,7 @@ class cmdtwitch(commands.Cog):
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                print(f"[DEBUG] Erreur boucle Twitch: {exc}")
+                print(f"[DEBUG] Twitch loop error: {exc}")
             await asyncio.sleep(CHECK_INTERVAL_SECONDS)
 
     def setup_twitch_task(self):
@@ -223,7 +223,7 @@ class cmdtwitch(commands.Cog):
     async def on_ready(self):
         self.setup_twitch_task()
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def twitchconfig(self, ctx, action: str = None, *, value: str = None):
@@ -232,13 +232,13 @@ class cmdtwitch(commands.Cog):
             channel = ctx.guild.get_channel(cfg["channel_id"]) if cfg["channel_id"] else None
             watched = self.list_watched(ctx.guild.id)
             embed = discord.Embed(title="Alertes Twitch", color=discord.Color.purple())
-            embed.add_field(name="Etat",
-                            value="Activees" if cfg["enabled"] else "Desactivees", inline=True)
-            embed.add_field(name="Salon",
-                            value=channel.mention if channel else "Non defini", inline=True)
-            embed.add_field(name="Chaines suivies",
-                            value=", ".join(watched) if watched else "Aucune", inline=False)
-            embed.set_footer(text="Aucune cle d'API n'est necessaire.")
+            embed.add_field(name="State",
+                            value="Enabled" if cfg["enabled"] else "Disabled", inline=True)
+            embed.add_field(name="Channel",
+                            value=channel.mention if channel else "Not set", inline=True)
+            embed.add_field(name="Followed channels",
+                            value=", ".join(watched) if watched else "None", inline=False)
+            embed.set_footer(text="No API key is needed.")
             await ctx.send(embed=embed)
             return
 
@@ -250,65 +250,65 @@ class cmdtwitch(commands.Cog):
             elif value and value.strip().isdigit():
                 channel = ctx.guild.get_channel(int(value.strip()))
             if channel is None:
-                await ctx.send("Usage : `,twitchconfig channel #salon`")
+                await ctx.send("Usage: `,twitchconfig channel #channel`")
                 return
             self.set_config(ctx.guild.id, channel_id=channel.id)
-            await ctx.send(f"✅ Les directs seront annonces dans {channel.mention}.")
+            await ctx.send(f"✅ Streams will be announced in {channel.mention}.")
 
         elif action == "add":
             if not value:
-                await ctx.send("Usage : `,twitchconfig add <chaine>`")
+                await ctx.send("Usage: `,twitchconfig add <channel>`")
                 return
             login = value.strip().lower().rsplit("/", 1)[-1]
             user = await self.fetch_channel(login)
             if user is None:
-                await ctx.send(f"❌ La chaine `{login}` est introuvable sur Twitch.")
+                await ctx.send(f"❌ The channel `{login}` was not found on Twitch.")
                 return
             self.watch(ctx.guild.id, login, ctx.author.id)
-            await ctx.send(f"✅ **{user.get('displayName') or login}** est maintenant suivie.")
+            await ctx.send(f"✅ **{user.get('displayName') or login}** is now followed.")
 
         elif action == "remove":
             if not value:
-                await ctx.send("Usage : `,twitchconfig remove <chaine>`")
+                await ctx.send("Usage: `,twitchconfig remove <channel>`")
                 return
             if self.unwatch(ctx.guild.id, value.strip()):
-                await ctx.send(f"✅ `{value.strip()}` n'est plus suivie.")
+                await ctx.send(f"✅ `{value.strip()}` is no longer followed.")
             else:
-                await ctx.send("❌ Cette chaine n'etait pas suivie.")
+                await ctx.send("❌ This channel was not followed.")
 
         elif action == "list":
             watched = self.list_watched(ctx.guild.id)
-            await ctx.send("Chaines suivies : " + (", ".join(watched) if watched else "aucune"))
+            await ctx.send("Followed channels: " + (", ".join(watched) if watched else "none"))
 
         elif action in ("enable", "disable"):
             self.set_config(ctx.guild.id, enabled=1 if action == "enable" else 0)
-            state = "activees." if action == "enable" else "desactivees."
+            state = "enabled." if action == "enable" else "disabled."
             await ctx.send(f"✅ Alertes Twitch {state}")
         else:
             await ctx.send(
-                "Actions : `channel #salon`, `add <chaine>`, `remove <chaine>`, "
+                "Actions: `channel #channel`, `add <channel>`, `remove <channel>`, "
                 "`list`, `enable`, `disable`."
             )
 
     @commands.command()
     async def twitch(self, ctx, action: str = None, *, value: str = None):
-        """,twitch status [chaine] — etat des alertes, ou d'une chaine."""
+        """,twitch status [channel]: state of the alerts, or of a channel."""
         if action is None or action.lower() != "status":
-            await ctx.send("Usage : `,twitch status [chaine]`")
+            await ctx.send("Usage: `,twitch status [channel]`")
             return
         if value:
             login = value.strip().lower().rsplit("/", 1)[-1]
             live = await self.is_live(login)
             if live is None:
-                await ctx.send(f"⚫ `{login}` n'est pas en direct.")
+                await ctx.send(f"⚫ `{login}` is not live.")
             else:
                 await ctx.send(embed=self.build_embed(login, live))
             return
         cfg = self.get_config(ctx.guild.id)
         watched = self.list_watched(ctx.guild.id)
         await ctx.send(
-            f"Alertes Twitch : {'activees' if cfg['enabled'] else 'desactivees'} · "
-            f"{len(watched)} chaine(s) suivie(s)."
+            f"Twitch alerts: {'enabled' if cfg['enabled'] else 'disabled'} · "
+            f"{len(watched)} followed channel(s)."
         )
 
 

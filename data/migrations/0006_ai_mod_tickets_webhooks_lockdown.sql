@@ -20,8 +20,8 @@ CREATE TABLE IF NOT EXISTS ticket_config (
     enabled INTEGER NOT NULL DEFAULT 0,
     category_id INTEGER,
     log_channel_id INTEGER,
-    welcome_message TEXT NOT NULL DEFAULT 'Bienvenue dans votre ticket.',
-    close_message TEXT NOT NULL DEFAULT 'Ticket ferme.',
+    welcome_message TEXT NOT NULL DEFAULT 'Welcome to your ticket.',
+    close_message TEXT NOT NULL DEFAULT 'Ticket closed.',
     max_open_tickets INTEGER NOT NULL DEFAULT 5
 );
 

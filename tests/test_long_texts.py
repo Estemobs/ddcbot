@@ -16,7 +16,7 @@ from embed_utils import FIELD_LIMIT, NAME_LIMIT
 from shop_engine import ShopEngine
 
 GUILD = 1
-LONG = "Nom" * 600
+LONG = "Name" * 600
 
 
 class TestLongNames(unittest.TestCase):

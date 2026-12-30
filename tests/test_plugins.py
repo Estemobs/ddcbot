@@ -163,7 +163,7 @@ class TestPluginsCog(unittest.TestCase):
         plugin_loader.PLUGINS_DIR = REPO_PLUGINS_DIR
         asyncio.run(self.cog.plugins_list(ctx))
         ctx.send.assert_called_once()
-        self.assertIn("Aucun plugin", ctx.send.call_args[0][0])
+        self.assertIn("No plugin", ctx.send.call_args[0][0])
 
     def test_enable_and_disable(self):
         _write_plugin_dir(self._tmp)
@@ -182,7 +182,7 @@ class TestPluginsCog(unittest.TestCase):
         ctx = _make_ctx()
         asyncio.run(self.cog.plugins_enable(ctx, "nope"))
         ctx.send.assert_called()
-        self.assertIn("inconnu", ctx.send.call_args[0][0])
+        self.assertIn("Unknown", ctx.send.call_args[0][0])
 
 
 if __name__ == "__main__":

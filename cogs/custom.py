@@ -99,43 +99,43 @@ class cmdcustom(commands.Cog):
         await message.channel.send(response, allowed_mentions=mentions)
         return True
 
-    # --- Commandes ---
+    # --- Commands ---
 
     @commands.command()
     async def cmdadd(self, ctx, *, command_and_response: str = None):
-        """Ajouter une commande personnalisée.
-        Usage: ,cmdadd nom_commande = réponse
-        ou: ,cmdadd nom_commande -> réponse
+        """Add a custom command.
+        Usage: ,cmdadd command_name = response
+        or: ,cmdadd command_name -> response
         """
         if command_and_response is None:
             return await ctx.send(
-                "Usage: `,cmdadd nom_commande = réponse`\n"
-                "Ou: `,cmdadd nom_commande -> réponse`"
+                "Usage: `,cmdadd command_name = response`\n"
+                "Or: `,cmdadd command_name -> response`"
             )
 
         parsed = split_definition(command_and_response)
         if parsed is None:
             return await ctx.send(
-                "Format invalide. Utilisez `=` ou `->` pour séparer la commande de la réponse."
+                "Invalid format. Use `=` or `->` between the command and the response."
             )
         cmd_name, response = parsed
 
         if not cmd_name:
-            return await ctx.send("Le nom de la commande ne peut pas être vide.")
+            return await ctx.send("The name of the command cannot be empty.")
         if not response:
-            return await ctx.send("La réponse ne peut pas être vide.")
+            return await ctx.send("The response cannot be empty.")
 
         self.set_custom_command(ctx.guild.id, cmd_name, response)
         await ctx.send(
-            f"✅ Commande personnalisée **`{cmd_name}`** enregistrée !"
+            f"✅ Custom command **`{cmd_name}`** saved!"
         )
 
     @commands.command()
     async def cmdlist(self, ctx):
-        """Lister toutes les commandes personnalisées."""
+        """List all the custom commands."""
         commands_list = self.list_custom_commands(ctx.guild.id)
         if not commands_list:
-            return await ctx.send("Aucune commande personnalisée configurée pour ce serveur.")
+            return await ctx.send("No custom command configured for this server.")
 
         # Build the response
         lines = []
@@ -147,47 +147,47 @@ class cmdcustom(commands.Cog):
             lines.append(f"**{cmd['name'][:80]}** : {resp}")
 
         await ctx.send(
-            "Commandes personnalisées :\n" + "\n".join(lines[:10])
-            + (f"\n...\nTotal: {len(commands_list)} commandes" if len(commands_list) > 10 else "")
+            "Custom commands:\n" + "\n".join(lines[:10])
+            + (f"\n...\nTotal: {len(commands_list)} commands" if len(commands_list) > 10 else "")
         )
 
     @commands.command()
     async def cmdrm(self, ctx, *, command_name: str = None):
-        """Supprimer une commande personnalisée."""
+        """Delete a custom command."""
         if command_name is None:
-            return await ctx.send("Usage: `,cmdrm nom_commande`")
+            return await ctx.send("Usage: `,cmdrm command_name`")
 
         self.delete_custom_command(ctx.guild.id, command_name)
         await ctx.send(
-            f"✅ Commande **`{command_name}`** supprimée !"
+            f"✅ Command **`{command_name}`** deleted!"
         )
 
     @commands.command()
     async def cmdedit(self, ctx, cmd_name: str = None, *, new_response: str = None):
-        """Modifier une commande personnalisée."""
+        """Change a custom command."""
         if cmd_name is None:
-            return await ctx.send("Usage: `,cmdedit nom_commande -> nouvelle_réponse`")
+            return await ctx.send("Usage: `,cmdedit command_name -> new_response`")
         if new_response is None:
-            return await ctx.send("Usage: `,cmdedit nom_commande -> nouvelle_réponse`")
+            return await ctx.send("Usage: `,cmdedit command_name -> new_response`")
 
         # The documented form is "name -> answer": the separator is not part of it
         new_response = re.sub(r"^(->|=)\s*", "", new_response)
         if not new_response:
-            return await ctx.send("La réponse ne peut pas être vide.")
+            return await ctx.send("The response cannot be empty.")
         self.set_custom_command(ctx.guild.id, cmd_name, new_response)
         await ctx.send(
-            f"✅ Commande **`{cmd_name}`** modifiée !"
+            f"✅ Command **`{cmd_name}`** changed!"
         )
 
     # --- Message processing ---
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
-        # Ne PAS appeler bot.process_commands ici : un listener de Cog s'ajoute
-        # au on_message par defaut de commands.Bot, il ne le remplace pas. Le
-        # dispatch a donc deja lieu, et un second appel executait chaque
-        # commande du bot une deuxieme fois (double debit, doublons de logs,
-        # et 404 sur les commandes qui suppriment leur propre salon).
+        # Do NOT call bot.process_commands here: a Cog listener is added to the
+        # default on_message of commands.Bot, it does not replace it. The dispatch
+        # has therefore already happened, and a second call ran every command of the
+        # bot twice (double debit, duplicated logs, and 404 on the commands that
+        # delete their own channel).
         await self.process_custom_commands(message)
 
 

@@ -1,7 +1,7 @@
-"""Source unique de la liste des commandes d'administration.
+"""Single source for the list of administration commands.
 
-Utilisee par main.py (gate admin globale) et par le panneau de permissions
-(cogs/moderation.py) pour rester coherente.
+Used by main.py (global admin gate) and by the permission panel
+(cogs/moderation.py) to stay consistent.
 """
 
 ADMIN_COMMANDS = frozenset({
@@ -21,19 +21,19 @@ ADMIN_COMMANDS = frozenset({
     "lockdownrole", "lockdownlog", "lockdownmassjoin", "lockdownauto",
     "starboard", "starboardclear",
     "plugins", "plugins list", "plugins enable", "plugins disable", "plugins reload",
-    # Commandes qui s'appuyaient sur @commands.has_permissions(manage_guild=True) :
-    # le decorateur court-circuitait la delegation par role du panneau de permissions.
+    # Commands that relied on @commands.has_permissions(manage_guild=True):
+    # the decorator bypassed the per-role delegation of the permission panel.
     "setlog", "unsetlog",
     "cmdadd", "cmdedit", "cmdrm", "cmdlist",
     "poll", "pollclose", "pollresults",
     "twitch", "twitchconfig",
-    # Ecriture des notes du serveur : n'etait protegee par rien.
+    # Writing the server notes: nothing protected it.
     "addtag", "removetag", "tagedit", "tagrename",
-    # Casino : creation/edition des jeux, lots, quetes et statistiques.
+    # Casino: creating/editing games, prizes, quests and statistics.
     "addlot", "rmlot", "gamelots", "gameaccess", "casinostats", "inviterewards",
     "shopadd", "shopdel", "shopstats", "shopedit",
     "gameedit", "lotedit", "casinostyle", "achievementconfig", "autoadd", "autodel",
-    # Modules serveur ajoutes : configuration reservee aux admins.
+    # Added server modules: configuration reserved for admins.
     "birthdayconfig", "tempvoice", "statschannel", "alerts", "embed", "emoji",
     "achievementadd", "achievementdel", "autos", "autotoggle", "welcomepanel",
 })

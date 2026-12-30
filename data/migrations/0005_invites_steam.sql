@@ -1,6 +1,6 @@
--- Suivi des invitations (intègre ProjetsDivers/invitation.py) :
--- par utilisateur, par serveur. `invited` = total, `left` = départs,
--- `remained` = invités encore présents (calculé). Persistance SQLite.
+-- Invitation tracking (integrates ProjetsDivers/invitation.py):
+-- per user, per server. `invited` = total, `left` = departures,
+-- `remained` = guests still present (computed). SQLite persistence.
 CREATE TABLE IF NOT EXISTS invites (
     guild_id INTEGER NOT NULL,
     user_id INTEGER NOT NULL,
@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS invites (
     PRIMARY KEY (guild_id, user_id)
 );
 
--- Configuration Steam (intègre ProjetsDivers/CSGO.py) : clé API par serveur.
+-- Steam configuration (integrates ProjetsDivers/CSGO.py): API key per server.
 CREATE TABLE IF NOT EXISTS steam_config (
     guild_id INTEGER PRIMARY KEY,
     api_key TEXT

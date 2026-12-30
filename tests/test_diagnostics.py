@@ -24,7 +24,7 @@ class TestTableExists(unittest.TestCase):
         for table_name in EXPECTED_TABLES:
             self.assertTrue(
                 self.cog._table_exists(table_name),
-                f"{table_name} devrait exister apres application des migrations",
+                f"{table_name} should exist after the migrations are applied",
             )
 
 

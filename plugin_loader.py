@@ -1,12 +1,12 @@
-"""Chargeur de plugins/extensions pour DDCBot.
+"""Plugin/extension loader for DDCBot.
 
-Un plugin est un dossier sous `plugins/<nom>/` contenant un module
-`plugin.py` exposant `setup(bot, db)` (obligatoire) et optionnellement
-`teardown(bot, db)`. Des metadonnees (name, version) peuvent etre fournies
-via `manifest.json` dans le dossier du plugin.
+A plugin is a folder under `plugins/<name>/` that contains a `plugin.py`
+module exposing `setup(bot, db)` (required) and optionally
+`teardown(bot, db)`. Metadata (name, version) can be given in a
+`manifest.json` file in the plugin folder.
 
-Les plugins actives/inactives sont suivis dans la table `plugins`.
-Par defaut, un plugin non reference est considere comme actif.
+Enabled/disabled plugins are tracked in the `plugins` table.
+By default, a plugin that is not listed there counts as enabled.
 """
 
 import importlib
@@ -22,7 +22,7 @@ _loaded_cogs = {}
 
 
 def discover_plugins():
-    """Liste les noms des plugins disponibles dans le dossier plugins/."""
+    """List the names of the plugins available in the plugins/ folder."""
     if not os.path.isdir(PLUGINS_DIR):
         return []
     return sorted(
@@ -38,7 +38,7 @@ def _plugin_dir(name):
 
 
 def plugin_metadata(name):
-    """Retourne les metadonnees d'un plugin (manifest.json + defauts)."""
+    """Return the metadata of a plugin (manifest.json + defaults)."""
     metadata = {"name": name, "version": "0.0.0"}
     manifest = os.path.join(_plugin_dir(name), "manifest.json")
     if os.path.exists(manifest):
@@ -53,7 +53,7 @@ def plugin_metadata(name):
 
 
 def get_enabled(db):
-    """Retourne {nom_plugin: bool} depuis la table plugins ({} si absente)."""
+    """Return {plugin_name: bool} from the plugins table ({} if missing)."""
     try:
         rows = db.fetchall("SELECT name, enabled FROM plugins")
         return {row["name"]: bool(row["enabled"]) for row in rows}
@@ -62,12 +62,12 @@ def get_enabled(db):
 
 
 def is_enabled(db, name):
-    """Un plugin non reference est considere actif par defaut."""
+    """A plugin that is not listed counts as enabled by default."""
     return get_enabled(db).get(name, True)
 
 
 def set_enabled(db, name, enabled):
-    """Active/desactive un plugin dans la table plugins."""
+    """Enable/disable a plugin in the plugins table."""
     db.execute(
         "INSERT INTO plugins (name, enabled, installed_at) VALUES (?, ?, datetime('now')) "
         "ON CONFLICT(name) DO UPDATE SET enabled = excluded.enabled",
@@ -76,7 +76,7 @@ def set_enabled(db, name, enabled):
 
 
 async def load_plugins(bot, db):
-    """Charge les plugins actifs. Retourne la liste des plugins charges."""
+    """Load the enabled plugins. Return the list of the loaded plugins."""
     loaded = []
     for name in discover_plugins():
         if not is_enabled(db, name):
@@ -106,12 +106,12 @@ async def load_plugins(bot, db):
             loaded.append(name)
             print(f"[PLUGINS] Plugin charge: {name}")
         except Exception as exc:
-            print(f"[PLUGINS] Echec du chargement de '{name}': {exc}")
+            print(f"[PLUGINS] Failed to load '{name}': {exc}")
     return loaded
 
 
 async def unload_plugins(bot, db, names=None):
-    """Decharge les plugins (par defaut tous ceux actuellement charges)."""
+    """Unload the plugins (by default all those currently loaded)."""
     for name in names or list(_loaded_cogs):
         module = sys.modules.get(f"plugins.{name}.plugin")
         if module is None:
@@ -128,13 +128,13 @@ async def unload_plugins(bot, db, names=None):
                     await bot.remove_cog(cog_name)
             del sys.modules[f"plugins.{name}.plugin"]
         except Exception as exc:
-            print(f"[PLUGINS] Echec du dechargement de '{name}': {exc}")
+            print(f"[PLUGINS] Failed to unload '{name}': {exc}")
         _loaded_cogs.pop(name, None)
         print(f"[PLUGINS] Plugin decharge: {name}")
 
 
 async def reload_plugins(bot, db, names=None):
-    """Recharge les plugins donnes (ou tous si names est None)."""
+    """Reload the given plugins (or all of them if names is None)."""
     targets = names or list(_loaded_cogs)
     await unload_plugins(bot, db, targets)
     return await load_plugins(bot, db)

@@ -1,17 +1,17 @@
-"""Messages Embed enregistres, et gestion des emojis du serveur.
+"""Saved Embed messages, and management of the server emojis.
 
-Deux modules sans dependance externe. Les embeds se composent surtout depuis le
-dashboard (avec apercu) ; les commandes servent a les envoyer et a les corriger
-en place. Les regles et limites de Discord vivent dans embed_builder.
+Two modules without external dependency. Embeds are mostly built from the
+dashboard (with a preview); the commands are there to send them and to fix them
+in place. The rules and limits of Discord live in embed_builder.
 
-Commandes :
-  ,embed list                  — embeds enregistres
-  ,embed send <nom> [#salon]   — publie un embed
-  ,embed edit <nom>            — met a jour le message deja publie
-  ,embed delete <nom>
-  ,emoji list                  — emojis du serveur
-  ,emoji add <nom> <url|:emoji:>  — ajoute un emoji
-  ,emoji remove <nom>
+Commands:
+  ,embed list                    — saved embeds
+  ,embed send <name> [#channel]  — publishes an embed
+  ,embed edit <name>             — updates the message already published
+  ,embed delete <name>
+  ,emoji list                    — emojis of the server
+  ,emoji add <name> <url|:emoji:>  — adds an emoji
+  ,emoji remove <name>
 """
 
 import re
@@ -26,7 +26,7 @@ EMOJI_MENTION_RE = re.compile(r"<(a?):(\w+):(\d+)>")
 
 
 def build_discord_embed(payload: dict) -> discord.Embed:
-    """Traduit la charge utile de embed_builder en discord.Embed."""
+    """Turn the payload of embed_builder into a discord.Embed."""
     embed = discord.Embed(
         title=payload["title"],
         description=payload["description"],
@@ -51,7 +51,7 @@ class cmdembeds(commands.Cog):
         self.bot = bot
         self.db = db
 
-    # --- embeds enregistres ---
+    # --- saved embeds ---
 
     def list_embeds(self, guild_id: int) -> list:
         return [dict(r) for r in self.db.fetchall(
@@ -79,7 +79,7 @@ class cmdembeds(commands.Cog):
         )
 
     def render(self, stored: dict, guild=None, member=None):
-        """Embed pret a envoyer, plus le texte hors embed."""
+        """Embed ready to be sent, plus the text outside the embed."""
         resolved = dict(stored)
         for key in ("title", "description", "footer_text", "author_name", "content"):
             resolved[key] = embed_builder.render_variables(resolved.get(key), guild, member)
@@ -88,23 +88,23 @@ class cmdembeds(commands.Cog):
 
     @commands.command()
     async def embed(self, ctx, action: str = None, name: str = None, *, rest: str = None):
-        """,embed list | send <nom> [#salon] | edit <nom> | delete <nom>"""
+        """,embed list | send <name> [#channel] | edit <name> | delete <name>"""
         if action is None or action.lower() == "list":
             stored = self.list_embeds(ctx.guild.id)
             if not stored:
                 await ctx.send(
-                    "Aucun embed enregistré. Composez-en un depuis le dashboard, "
-                    "puis publiez-le avec `,embed send <nom>`."
+                    "No saved embed. Build one from the dashboard, "
+                    "then publish it with `,embed send <name>`."
                 )
                 return
             lines = []
             for item in stored:
                 where = ""
                 if item["message_id"]:
-                    where = f" · publié dans <#{item['channel_id']}>"
-                lines.append(f"• **{item['name']}** — {item['title'] or '(sans titre)'}{where}")
+                    where = f" · published in <#{item['channel_id']}>"
+                lines.append(f"• **{item['name']}** — {item['title'] or '(no title)'}{where}")
             await ctx.send(embed=discord.Embed(
-                title="🗒️ Embeds enregistrés",
+                title="🗒️ Saved embeds",
                 description="\n".join(lines),
                 color=discord.Color.blurple(),
             ))
@@ -112,11 +112,11 @@ class cmdembeds(commands.Cog):
 
         action = action.lower()
         if not name:
-            await ctx.send("Usage : `,embed send <nom> [#salon]`")
+            await ctx.send("Usage: `,embed send <name> [#channel]`")
             return
         stored = self.get_embed(ctx.guild.id, name)
         if stored is None:
-            await ctx.send(f"❌ Aucun embed nommé `{name}`.")
+            await ctx.send(f"❌ No embed named `{name}`.")
             return
 
         if action == "send":
@@ -130,32 +130,32 @@ class cmdembeds(commands.Cog):
                 message = await channel.send(content=content, embed=built,
                                              allowed_mentions=asked_by(stored["content"]))
             except (discord.Forbidden, discord.HTTPException) as exc:
-                await ctx.send(f"❌ Envoi impossible : {exc}")
+                await ctx.send(f"❌ Could not send it: {exc}")
                 return
             self.remember_message(stored["id"], channel.id, message.id)
             if channel.id != ctx.channel.id:
-                await ctx.send(f"✅ Publié dans {channel.mention}.")
+                await ctx.send(f"✅ Published in {channel.mention}.")
 
         elif action == "edit":
             if not stored["message_id"]:
-                await ctx.send("❌ Cet embed n'a pas encore été publié.")
+                await ctx.send("❌ This embed has not been published yet.")
                 return
             channel = ctx.guild.get_channel(stored["channel_id"])
             if channel is None:
-                await ctx.send("❌ Le salon de publication est introuvable.")
+                await ctx.send("❌ The channel it was published in cannot be found.")
                 return
             try:
                 message = await channel.fetch_message(stored["message_id"])
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                await ctx.send("❌ Le message publié est introuvable — republiez-le.")
+                await ctx.send("❌ The published message cannot be found: publish it again.")
                 return
             built, content = self.render(stored, ctx.guild, ctx.author)
             await message.edit(content=content, embed=built)
-            await ctx.send("✅ Message mis à jour.")
+            await ctx.send("✅ Message updated.")
 
         elif action == "delete":
             self.delete_embed(ctx.guild.id, name)
-            await ctx.send(f"✅ Embed `{name}` supprimé.")
+            await ctx.send(f"✅ Embed `{name}` deleted.")
 
         else:
             await ctx.send("Actions : `list`, `send`, `edit`, `delete`.")
@@ -163,7 +163,7 @@ class cmdembeds(commands.Cog):
     # --- emojis ---
 
     def sync_emojis(self, guild):
-        """Recopie les emojis du serveur pour que le dashboard puisse les lire."""
+        """Copy the server emojis so that the dashboard can read them."""
         self.db.execute("DELETE FROM guild_emojis WHERE guild_id = ?", (guild.id,))
         for emoji in getattr(guild, "emojis", []) or []:
             self.db.execute(
@@ -178,14 +178,14 @@ class cmdembeds(commands.Cog):
             try:
                 self.sync_emojis(guild)
             except Exception as exc:
-                print(f"[DEBUG] Synchronisation emojis impossible pour {guild.id}: {exc}")
+                print(f"[DEBUG] Could not sync the emojis for {guild.id}: {exc}")
 
     @commands.Cog.listener()
     async def on_guild_emojis_update(self, guild, before, after):
         self.sync_emojis(guild)
 
     async def _emoji_bytes(self, source: str):
-        """Image d'un emoji, depuis une URL ou un emoji personnalise mentionne."""
+        """Image of an emoji, from a URL or a mentioned custom emoji."""
         match = EMOJI_MENTION_RE.match(source.strip())
         if match:
             animated, _, emoji_id = match.groups()
@@ -201,11 +201,11 @@ class cmdembeds(commands.Cog):
 
     @commands.command()
     async def emoji(self, ctx, action: str = None, name: str = None, *, source: str = None):
-        """,emoji list | add <nom> <url|:emoji:> | remove <nom>"""
+        """,emoji list | add <name> <url|:emoji:> | remove <name>"""
         if action is None or action.lower() == "list":
             emojis = ctx.guild.emojis
             if not emojis:
-                await ctx.send("Ce serveur n'a aucun emoji personnalisé.")
+                await ctx.send("This server has no custom emoji.")
                 return
             self.sync_emojis(ctx.guild)
             shown = " ".join(str(e) for e in emojis[:60])
@@ -219,33 +219,33 @@ class cmdembeds(commands.Cog):
         action = action.lower()
         if action == "add":
             if not name or not source:
-                await ctx.send("Usage : `,emoji add <nom> <url ou :emoji:>`")
+                await ctx.send("Usage: `,emoji add <name> <url or :emoji:>`")
                 return
-            # Discord impose 2 a 32 caracteres alphanumeriques ou underscore.
+            # Discord requires 2 to 32 alphanumeric or underscore characters.
             clean = re.sub(r"[^\w]", "_", name)[:32]
             if len(clean) < 2:
-                await ctx.send("❌ Le nom doit faire au moins 2 caractères.")
+                await ctx.send("❌ The name must be at least 2 characters long.")
                 return
             data = await self._emoji_bytes(source)
             if data is None:
-                await ctx.send("❌ Image introuvable. Donnez une URL directe ou un emoji.")
+                await ctx.send("❌ Image not found. Give a direct URL or an emoji.")
                 return
             try:
                 created = await ctx.guild.create_custom_emoji(
-                    name=clean, image=data, reason=f"Ajoute par {ctx.author}"
+                    name=clean, image=data, reason=f"Added by {ctx.author}"
                 )
             except discord.Forbidden:
-                await ctx.send("❌ Permission « Gérer les expressions » manquante.")
+                await ctx.send("❌ The \"Manage Expressions\" permission is missing.")
                 return
             except discord.HTTPException as exc:
                 await ctx.send(f"❌ Refus de Discord : {exc}")
                 return
             self.sync_emojis(ctx.guild)
-            await ctx.send(f"✅ Emoji {created} ajouté sous le nom `{clean}`.")
+            await ctx.send(f"✅ Emoji {created} added as `{clean}`.")
 
         elif action == "remove":
             if not name:
-                await ctx.send("Usage : `,emoji remove <nom>`")
+                await ctx.send("Usage: `,emoji remove <name>`")
                 return
             target = discord.utils.get(ctx.guild.emojis, name=name)
             if target is None:
@@ -253,15 +253,15 @@ class cmdembeds(commands.Cog):
                 if match:
                     target = discord.utils.get(ctx.guild.emojis, id=int(match.group(3)))
             if target is None:
-                await ctx.send(f"❌ Aucun emoji nommé `{name}`.")
+                await ctx.send(f"❌ No emoji named `{name}`.")
                 return
             try:
-                await target.delete(reason=f"Supprime par {ctx.author}")
+                await target.delete(reason=f"Deleted by {ctx.author}")
             except discord.Forbidden:
-                await ctx.send("❌ Permission « Gérer les expressions » manquante.")
+                await ctx.send("❌ The \"Manage Expressions\" permission is missing.")
                 return
             self.sync_emojis(ctx.guild)
-            await ctx.send(f"✅ Emoji `{name}` supprimé.")
+            await ctx.send(f"✅ Emoji `{name}` deleted.")
 
         else:
             await ctx.send("Actions : `list`, `add`, `remove`.")

@@ -1,6 +1,6 @@
--- Metadonnees des serveurs (nom, icone, nb de membres).
--- Le dashboard web n'a pas de connexion Discord : c'est le bot qui alimente
--- cette table (on_ready / on_guild_join / on_guild_update), le dashboard la lit.
+-- Server metadata (name, icon, number of members).
+-- The web dashboard has no Discord connection: the bot fills this table
+-- (on_ready / on_guild_join / on_guild_update), and the dashboard reads it.
 CREATE TABLE IF NOT EXISTS guild_meta (
     guild_id INTEGER PRIMARY KEY,
     name TEXT NOT NULL DEFAULT '',
@@ -9,10 +9,10 @@ CREATE TABLE IF NOT EXISTS guild_meta (
     updated_at REAL NOT NULL DEFAULT (unixepoch())
 );
 
--- Notes desormais scopees par serveur (etaient globales : title seul en cle).
--- Les notes existantes sont conservees sous guild_id = 0 : elles restent
--- lisibles depuis n'importe quel serveur (repli dans cmdnotes.get_note), mais
--- toute nouvelle ecriture est rattachee au serveur courant.
+-- Notes are now scoped per server (they were global: title alone as the key).
+-- The existing notes are kept under guild_id = 0: they stay readable from
+-- any server (fallback in cmdnotes.get_note), but every new write is
+-- attached to the current server.
 CREATE TABLE IF NOT EXISTS notes_per_guild (
     guild_id INTEGER NOT NULL DEFAULT 0,
     title TEXT NOT NULL,

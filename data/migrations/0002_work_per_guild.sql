@@ -1,6 +1,6 @@
--- La configuration du travail et l'etat par utilisateur deviennent par serveur.
--- (L'ancien singleton global id=1 ne peut pas etre attribue a un serveur : la
--- configuration est simplement reinitialisee, l'admin la reconfigure par serveur.)
+-- The work configuration and the state per user become per server.
+-- (The old global singleton id=1 cannot be assigned to a server: the
+-- configuration is simply reset, the admin configures it again per server.)
 
 DROP TABLE IF EXISTS work_settings;
 CREATE TABLE work_settings (

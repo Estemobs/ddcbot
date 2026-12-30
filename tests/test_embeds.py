@@ -39,13 +39,13 @@ class TestFields(unittest.TestCase):
                          [{"name": "A", "value": "B", "inline": True}])
 
     def test_a_field_missing_a_side_is_dropped(self):
-        """Discord refuse un champ dont le nom ou la valeur est vide."""
+        """Discord refuses a field whose name or value is empty."""
         raw = json.dumps([{"name": "A", "value": ""}, {"name": "", "value": "B"},
                           {"name": "C", "value": "D"}])
         self.assertEqual([f["name"] for f in parse_fields(raw)], ["C"])
 
     def test_broken_json_yields_no_fields(self):
-        for raw in ("{pas du json", "", None, '"une chaine"', "42"):
+        for raw in ("{not json", "", None, '"a string"', "42"):
             with self.subTest(raw=raw):
                 self.assertEqual(parse_fields(raw), [])
 
@@ -63,7 +63,7 @@ class TestFields(unittest.TestCase):
         self.assertEqual(len(field["value"]), LIMITS["field_value"])
 
     def test_non_dict_entries_are_ignored(self):
-        self.assertEqual(parse_fields(["texte", 42, {"name": "A", "value": "B"}]),
+        self.assertEqual(parse_fields(["text", 42, {"name": "A", "value": "B"}]),
                          [{"name": "A", "value": "B", "inline": False}])
 
 
@@ -73,7 +73,7 @@ class TestValidation(unittest.TestCase):
         self.assertTrue(validate({}))
 
     def test_a_description_alone_is_enough(self):
-        embed = {"description": "Bonjour"}
+        embed = {"description": "Hello"}
         self.assertFalse(is_empty(embed))
         self.assertEqual(validate(embed), [])
 
@@ -85,7 +85,7 @@ class TestValidation(unittest.TestCase):
         self.assertFalse(is_empty(embed))
 
     def test_plain_content_without_embed_is_allowed(self):
-        self.assertEqual(validate({"content": "coucou"}), [])
+        self.assertEqual(validate({"content": "hi there"}), [])
 
     def test_overlong_title_is_reported(self):
         problems = validate({"title": "x" * 300})
@@ -121,7 +121,7 @@ class TestPayload(unittest.TestCase):
 class TestVariables(unittest.TestCase):
     def setUp(self):
         self.guild = MagicMock()
-        self.guild.name = "Mon Serveur"
+        self.guild.name = "My Server"
         self.guild.member_count = 42
         self.member = MagicMock()
         self.member.mention = "<@7>"
@@ -129,14 +129,14 @@ class TestVariables(unittest.TestCase):
 
     def test_server_variables(self):
         self.assertEqual(
-            render_variables("Bienvenue sur {server} ({count})", self.guild),
-            "Bienvenue sur Mon Serveur (42)",
+            render_variables("Welcome to {server} ({count})", self.guild),
+            "Welcome to My Server (42)",
         )
 
     def test_member_variables(self):
         self.assertEqual(
-            render_variables("Salut {user} alias {name}", self.guild, self.member),
-            "Salut <@7> alias estemobs",
+            render_variables("Hello {user} alias {name}", self.guild, self.member),
+            "Hello <@7> alias estemobs",
         )
 
     def test_missing_context_leaves_text_alone(self):
@@ -152,28 +152,28 @@ class TestEmbedStorage(unittest.TestCase):
         self.cog = cmdembeds(MagicMock(), Database(path=":memory:"))
         self.cog.db.execute(
             "INSERT INTO embeds (guild_id, name, title) VALUES (?, ?, ?)",
-            (GUILD, "reglement", "Règles"),
+            (GUILD, "rules", "Rules"),
         )
 
     def test_lookup_is_case_insensitive(self):
-        self.assertIsNotNone(self.cog.get_embed(GUILD, "REGLEMENT"))
+        self.assertIsNotNone(self.cog.get_embed(GUILD, "RULES"))
 
     def test_embeds_are_per_guild(self):
-        self.assertIsNone(self.cog.get_embed(999, "reglement"))
+        self.assertIsNone(self.cog.get_embed(999, "rules"))
 
     def test_delete(self):
-        self.assertTrue(self.cog.delete_embed(GUILD, "reglement"))
-        self.assertFalse(self.cog.delete_embed(GUILD, "reglement"))
+        self.assertTrue(self.cog.delete_embed(GUILD, "rules"))
+        self.assertFalse(self.cog.delete_embed(GUILD, "rules"))
 
     def test_published_message_is_remembered(self):
-        stored = self.cog.get_embed(GUILD, "reglement")
+        stored = self.cog.get_embed(GUILD, "rules")
         self.cog.remember_message(stored["id"], 555, 777)
-        stored = self.cog.get_embed(GUILD, "reglement")
+        stored = self.cog.get_embed(GUILD, "rules")
         self.assertEqual((stored["channel_id"], stored["message_id"]), (555, 777))
 
 
 class TestEmojiMirror(unittest.TestCase):
-    """Le dashboard n'a pas de connexion Discord : le bot recopie les emojis."""
+    """The dashboard has no Discord connection: the bot copies the emojis."""
 
     def setUp(self):
         self.cog = cmdembeds(MagicMock(), Database(path=":memory:"))
@@ -201,9 +201,9 @@ class TestEmojiMirror(unittest.TestCase):
 
     def test_sync_replaces_the_previous_state(self):
         self.cog.sync_emojis(self._guild([self._emoji(1, "pepe")]))
-        self.cog.sync_emojis(self._guild([self._emoji(2, "autre")]))
+        self.cog.sync_emojis(self._guild([self._emoji(2, "other")]))
         rows = self.cog.db.fetchall("SELECT name FROM guild_emojis")
-        self.assertEqual([r["name"] for r in rows], ["autre"])
+        self.assertEqual([r["name"] for r in rows], ["other"])
 
     def test_sync_on_an_empty_guild(self):
         self.cog.sync_emojis(self._guild([]))

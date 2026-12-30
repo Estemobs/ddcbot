@@ -34,7 +34,7 @@ def _guild(category=None):
 
 
 class TestConfigParity(unittest.TestCase):
-    """Tout ce que le dashboard regle doit l'etre en commande, et l'inverse."""
+    """Whatever the dashboard sets must also exist as a command, and vice versa."""
 
     def test_every_web_field_has_a_command_field(self):
         source = (Path(__file__).resolve().parent.parent
@@ -45,7 +45,7 @@ class TestConfigParity(unittest.TestCase):
         self.assertEqual(web_fields - set(TICKET_FIELD_COLUMNS.values()), set())
 
     def test_enabling_tickets_is_reachable_from_discord(self):
-        """`enabled` n'avait aucune commande : les tickets ne s'activaient que sur le web."""
+        """`enabled` had no command: tickets could only be enabled from the web."""
         self.assertIn("enabled", TICKET_FIELD_COLUMNS.values())
 
     def test_close_message_is_reachable_from_discord(self):
@@ -68,13 +68,13 @@ class TestConfigRoundTrip(unittest.TestCase):
 
     def test_saving_each_field(self):
         self.cog.save_config(GUILD, enabled=1, category_id=7, log_channel_id=8,
-                             max_open_tickets=2, welcome_message="Salut",
+                             max_open_tickets=2, welcome_message="Hello",
                              close_message="Bye")
         cfg = self.cog.get_config(GUILD)
         self.assertEqual(
             (cfg["enabled"], cfg["category_id"], cfg["log_channel_id"],
              cfg["max_open_tickets"], cfg["welcome_message"], cfg["close_message"]),
-            (True, 7, 8, 2, "Salut", "Bye"),
+            (True, 7, 8, 2, "Hello", "Bye"),
         )
 
     def test_config_is_per_guild(self):
@@ -83,7 +83,7 @@ class TestConfigRoundTrip(unittest.TestCase):
 
 
 class TestOpeningRefusals(unittest.TestCase):
-    """open_ticket renvoie la raison du refus au lieu de lever une exception."""
+    """open_ticket returns the reason of the refusal instead of raising."""
 
     def setUp(self):
         self.cog = _cog()
@@ -95,27 +95,27 @@ class TestOpeningRefusals(unittest.TestCase):
     def test_disabled_tickets(self):
         channel, problem = self._open(_guild())
         self.assertIsNone(channel)
-        self.assertIn("désactivés", problem)
+        self.assertIn("disabled", problem)
 
     def test_missing_category(self):
         self.cog.save_config(GUILD, enabled=1)
         channel, problem = self._open(_guild())
         self.assertIsNone(channel)
-        self.assertIn("catégorie", problem)
+        self.assertIn("category", problem)
 
     def test_category_that_no_longer_exists(self):
         self.cog.save_config(GUILD, enabled=1, category_id=555)
         guild = _guild(category=None)
         channel, problem = self._open(guild)
         self.assertIsNone(channel)
-        self.assertIn("n'existe plus", problem)
+        self.assertIn("no longer exists", problem)
 
     def test_too_many_open_tickets(self):
         self.cog.save_config(GUILD, enabled=1, category_id=555, max_open_tickets=1)
         self.cog.create_ticket_record(GUILD, MEMBER, 900)
         channel, problem = self._open(_guild(category=MagicMock()))
         self.assertIsNone(channel)
-        self.assertIn("déjà", problem)
+        self.assertIn("already", problem)
 
     def test_a_closed_ticket_frees_a_slot(self):
         self.cog.save_config(GUILD, enabled=1, category_id=555, max_open_tickets=1)
@@ -165,7 +165,7 @@ class TestOpeningSucceeds(unittest.TestCase):
 
 
 class TestPersistentButtons(unittest.TestCase):
-    """Les boutons doivent survivre a un redemarrage du bot."""
+    """The buttons must survive a bot restart."""
 
     def test_custom_ids_are_fixed(self):
         self.assertEqual(OPEN_BUTTON_ID, "ddcbot:ticket:open")

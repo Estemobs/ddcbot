@@ -1,5 +1,5 @@
--- Schéma initial : remplace le stockage JSON plat par des tables SQLite.
--- Une table par responsabilité de cog ; voir CLAUDE.md pour le mapping cog -> table.
+-- Initial schema: replaces the flat JSON storage with SQLite tables.
+-- One table per cog responsibility; see CLAUDE.md for the cog -> table mapping.
 
 CREATE TABLE IF NOT EXISTS balances (
     user_id INTEGER PRIMARY KEY,
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS income_config (
     log_channel_id INTEGER
 );
 
--- Singleton : configuration globale du travail, non liée à un serveur (comme workconfig.json aujourd'hui).
+-- Singleton: global work configuration, not linked to a server (as workconfig.json today).
 CREATE TABLE IF NOT EXISTS work_settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     min_amount REAL NOT NULL,
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS game_panel_config (
     log_channel_id INTEGER
 );
 
--- Objet imbriqué warn/actions/defaults/notifications conservé en blob JSON (peu de churn, admin uniquement).
+-- Nested warn/actions/defaults/notifications object kept as a JSON blob (few changes, admin only).
 CREATE TABLE IF NOT EXISTS moderation_config (
     guild_id INTEGER PRIMARY KEY,
     config_json TEXT NOT NULL

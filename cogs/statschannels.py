@@ -1,16 +1,16 @@
-"""Salons de statistiques : des salons dont le nom affiche un compteur vivant.
+"""Statistics channels: channels whose name shows a live counter.
 
-Aucune dependance externe, tout vient du cache de la guilde.
+No external dependency, everything comes from the guild cache.
 
-Discord limite le renommage d'un salon a 2 fois par 10 minutes ; au-dela la
-requete est mise en attente et bloque la file. La boucle tourne donc toutes les
-10 minutes et n'ecrit que si la valeur a change.
+Discord limits channel renames to 2 per 10 minutes; beyond that the request is
+queued and blocks the others. The loop therefore runs every 10 minutes and only
+writes when the value changed.
 
-Commandes :
-  ,statschannel add <id_salon> <type> [modele]  — suit un compteur
-  ,statschannel remove <id_salon>
+Commands:
+  ,statschannel add <channel_id> <type> [template]  — follow a counter
+  ,statschannel remove <channel_id>
   ,statschannel list
-  ,statschannel refresh                          — force une mise a jour
+  ,statschannel refresh                             — force an update
 """
 
 import asyncio
@@ -20,7 +20,7 @@ from discord.ext import commands
 
 from cog_defaults import STATS_KINDS as KINDS
 
-UPDATE_INTERVAL_SECONDS = 600  # 2 renommages / 10 min par salon cote Discord
+UPDATE_INTERVAL_SECONDS = 600  # 2 renames / 10 min per channel on Discord's side
 
 
 class cmdstatschannels(commands.Cog):
@@ -57,10 +57,10 @@ class cmdstatschannels(commands.Cog):
             (value, when, channel_id),
         )
 
-    # --- calcul ---
+    # --- computation ---
 
     def compute(self, guild, entry: dict):
-        """Valeur du compteur, ou None si le type est inconnu."""
+        """Value of the counter, or None if the type is unknown."""
         spec = KINDS.get(entry["kind"])
         if spec is None:
             return None
@@ -71,7 +71,7 @@ class cmdstatschannels(commands.Cog):
             return None
 
     def render(self, guild, entry: dict):
-        """Nom du salon a appliquer, ou None si le compteur n'est pas calculable."""
+        """Channel name to apply, or None if the counter cannot be computed."""
         value = self.compute(guild, entry)
         if value is None:
             return None
@@ -86,10 +86,10 @@ class cmdstatschannels(commands.Cog):
         name = name.replace("{server}", guild.name)
         return name[:100]
 
-    # --- boucle ---
+    # --- loop ---
 
     async def refresh_guild(self, guild) -> int:
-        """Met a jour les salons dont la valeur a change. Renvoie le nombre d'ecritures."""
+        """Update the channels whose value changed. Returns the number of writes."""
         import time
         updated = 0
         if guild.unavailable:  # its channels look deleted during a Discord outage
@@ -103,7 +103,7 @@ class cmdstatschannels(commands.Cog):
             if name is None or name == entry["last_value"]:
                 continue
             try:
-                await channel.edit(name=name, reason="Salon de statistiques")
+                await channel.edit(name=name, reason="Statistics channel")
             except (discord.Forbidden, discord.HTTPException):
                 continue
             self.remember(entry["channel_id"], name, time.time())
@@ -119,7 +119,7 @@ class cmdstatschannels(commands.Cog):
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                print(f"[DEBUG] Erreur boucle salons stats: {exc}")
+                print(f"[DEBUG] Stats channels loop error: {exc}")
             await asyncio.sleep(UPDATE_INTERVAL_SECONDS)
 
     @commands.Cog.listener()
@@ -131,17 +131,17 @@ class cmdstatschannels(commands.Cog):
         if self._task is not None:
             self._task.cancel()
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def statschannel(self, ctx, action: str = None, channel_id: str = None,
                            kind: str = None, *, template: str = None):
-        """,statschannel add <id_salon> <type> [modèle] | remove <id> | list | refresh"""
+        """,statschannel add <channel_id> <type> [template] | remove <id> | list | refresh"""
         if action is None or action.lower() == "list":
             entries = self.list_channels(ctx.guild.id)
             if not entries:
                 await ctx.send(
-                    "Aucun salon de statistiques. Types disponibles : "
+                    "No statistics channel. Available types: "
                     + ", ".join(f"`{k}`" for k in KINDS)
                 )
                 return
@@ -154,7 +154,7 @@ class cmdstatschannels(commands.Cog):
                     f"→ *{current}*"
                 )
             await ctx.send(embed=discord.Embed(
-                title="📊 Salons de statistiques",
+                title="📊 Statistics channels",
                 description="\n".join(lines),
                 color=discord.Color.blurple(),
             ))
@@ -164,7 +164,7 @@ class cmdstatschannels(commands.Cog):
         if action == "add":
             if not channel_id or not channel_id.isdigit() or not kind:
                 await ctx.send(
-                    "Usage : `,statschannel add <id_salon> <type> [modèle]`\n"
+                    "Usage: `,statschannel add <channel_id> <type> [template]`\n"
                     "Types : " + ", ".join(f"`{k}`" for k in KINDS)
                 )
                 return
@@ -174,27 +174,27 @@ class cmdstatschannels(commands.Cog):
                 return
             channel = ctx.guild.get_channel(int(channel_id))
             if channel is None:
-                await ctx.send("❌ Salon introuvable sur ce serveur.")
+                await ctx.send("❌ Channel not found on this server.")
                 return
             role_id = ctx.message.role_mentions[0].id if ctx.message.role_mentions else None
             if kind == "role" and role_id is None:
-                await ctx.send("Pour le type `role`, mentionnez le rôle à compter.")
+                await ctx.send("For the `role` type, mention the role to count.")
                 return
             self.add_channel(ctx.guild.id, channel.id, kind,
                              template or "{label} : {value}", role_id)
             await self.refresh_guild(ctx.guild)
-            await ctx.send(f"✅ **{channel.name}** affiche désormais le compteur `{kind}`.")
+            await ctx.send(f"✅ **{channel.name}** now shows the `{kind}` counter.")
         elif action == "remove":
             if not channel_id or not channel_id.isdigit():
-                await ctx.send("Usage : `,statschannel remove <id_salon>`")
+                await ctx.send("Usage: `,statschannel remove <channel_id>`")
                 return
             if self.remove_channel(ctx.guild.id, int(channel_id)):
-                await ctx.send("✅ Salon retiré des statistiques.")
+                await ctx.send("✅ Channel removed from the statistics.")
             else:
-                await ctx.send("❌ Ce salon n'était pas suivi.")
+                await ctx.send("❌ This channel was not followed.")
         elif action == "refresh":
             updated = await self.refresh_guild(ctx.guild)
-            await ctx.send(f"✅ {updated} salon(s) mis à jour.")
+            await ctx.send(f"✅ {updated} channel(s) updated.")
         else:
             await ctx.send("Actions : `add`, `remove`, `list`, `refresh`.")
 

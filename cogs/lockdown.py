@@ -1,7 +1,7 @@
-"""Systeme d'urgence / lockdown.
+"""Emergency / lockdown system.
 
-Permet de verrouiller rapidement tous les salons du serveur
-(mode nuit / urgence) ou de selectionner les salons a verrouiller.
+Quickly locks all the channels of the server (night / emergency mode), or only
+the chosen ones.
 """
 
 
@@ -64,7 +64,7 @@ class cmdlockdown(commands.Cog):
         self.db.execute("DELETE FROM lockdown_channels WHERE channel_id = ?", (channel_id,))
 
     async def _write_permission(self, channel, value, reason: str) -> bool:
-        """Applique le droit d'ecriture de @everyone : True, False ou None (herite)."""
+        """Set the @everyone write permission: True, False or None (inherited)."""
         overwrites = channel.overwrites_for(channel.guild.default_role)
         overwrites.send_messages = value
         try:
@@ -95,7 +95,7 @@ class cmdlockdown(commands.Cog):
         return False
 
     async def _unlock(self, channel, reason: str) -> bool:
-        """Remet le droit d'avant le verrouillage ; sans trace, celui herite."""
+        """Restore the permission from before the lock; the inherited one without a record."""
         row = self.db.fetchone(
             "SELECT previous FROM lockdown_channels WHERE channel_id = ?", (channel.id,)
         )
@@ -114,10 +114,10 @@ class cmdlockdown(commands.Cog):
             return
         embed = discord.Embed(
             title=f"🔒 Lockdown: {action}",
-            description=f"Execute par {user.mention if user else 'Systeme'}" if user else f"Action: {action}",
+            description=f"Run by {user.mention if user else 'System'}" if user else f"Action: {action}",
             color=discord.Color.red() if "Lock" in action else discord.Color.green(),
         )
-        embed.add_field(name="Salons affectes", value=str(channel_count))
+        embed.add_field(name="Affected channels", value=str(channel_count))
         try:
             await log_channel.send(embed=embed)
         except discord.errors.Forbidden:
@@ -125,98 +125,98 @@ class cmdlockdown(commands.Cog):
 
     @commands.command()
     @commands.has_permissions(administrator=True)
-    async def lockdown(self, ctx, *, reason: str = "Urgence"):
-        """Verrouille TOUS les salons textuels du serveur."""
-        await ctx.send("🔒 Verrouillage en cours...")
+    async def lockdown(self, ctx, *, reason: str = "Emergency"):
+        """Lock ALL the text channels of the server."""
+        await ctx.send("🔒 Locking...")
         count = 0
         for channel in ctx.guild.text_channels:
-            if await self._lock(channel, f"Lockdown par {ctx.author}: {reason}"):
+            if await self._lock(channel, f"Lockdown by {ctx.author}: {reason}"):
                 count += 1
         await self._log_lockdown(ctx.guild, "Lockdown", ctx.author, count)
-        await ctx.send(f"🔒 **{count}** salons verrouilles.")
+        await ctx.send(f"🔒 **{count}** channels locked.")
 
     @commands.command()
     @commands.has_permissions(administrator=True)
-    async def unlockdown(self, ctx, *, reason: str = "Fin de l'urgence"):
-        """Remet dans leur etat d'avant les salons verrouilles par le bot."""
-        await ctx.send("🔓 Deverrouillage en cours...")
+    async def unlockdown(self, ctx, *, reason: str = "End of the emergency"):
+        """Put the channels locked by the bot back in their previous state."""
+        await ctx.send("🔓 Unlocking...")
         count = failed = 0
         for channel in ctx.guild.text_channels:
             if not self._is_locked(channel.id):
                 continue
-            if await self._unlock(channel, f"Unlock par {ctx.author}: {reason}"):
+            if await self._unlock(channel, f"Unlock by {ctx.author}: {reason}"):
                 count += 1
             else:
                 failed += 1
         await self._log_lockdown(ctx.guild, "Unlockdown", ctx.author, count)
-        message = f"🔓 **{count}** salons remis dans leur etat d'avant."
+        message = f"🔓 **{count}** channels back in their previous state."
         if failed:
-            message += f"\n❌ **{failed}** salons refuses par Discord : verifie mes permissions."
+            message += f"\n❌ **{failed}** channels refused by Discord: check my permissions."
         if not count and not failed:
-            message += "\nPour un salon verrouille autrement : `,unlockdownchannel #salon`."
+            message += "\nFor a channel locked in another way: `,unlockdownchannel #channel`."
         await ctx.send(message)
 
     @commands.command()
     @commands.has_permissions(administrator=True)
-    async def lockdownchannel(self, ctx, channel: discord.TextChannel = None, *, reason: str = "Urgence"):
-        """Verrouille un salon specifique."""
+    async def lockdownchannel(self, ctx, channel: discord.TextChannel = None, *, reason: str = "Emergency"):
+        """Lock a given channel."""
         if channel is None:
             channel = ctx.channel
-        if not await self._lock(channel, f"Lockdown par {ctx.author}: {reason}"):
-            await ctx.send(f"❌ Impossible de verrouiller {channel.mention} : verifie mes permissions.")
+        if not await self._lock(channel, f"Lockdown by {ctx.author}: {reason}"):
+            await ctx.send(f"❌ Could not lock {channel.mention}: check my permissions.")
             return
         await self._log_lockdown(ctx.guild, f"Lock channel {channel.name}", ctx.author, 1)
-        await ctx.send(f"🔒 Salon {channel.mention} verrouille.")
+        await ctx.send(f"🔒 Channel {channel.mention} locked.")
 
     @commands.command()
     @commands.has_permissions(administrator=True)
-    async def unlockdownchannel(self, ctx, channel: discord.TextChannel = None, *, reason: str = "Fin de l'urgence"):
-        """Deverrouille un salon specifique."""
+    async def unlockdownchannel(self, ctx, channel: discord.TextChannel = None, *, reason: str = "End of the emergency"):
+        """Unlock a given channel."""
         if channel is None:
             channel = ctx.channel
-        if not await self._unlock(channel, f"Unlock par {ctx.author}: {reason}"):
-            await ctx.send(f"❌ Impossible de deverrouiller {channel.mention} : verifie mes permissions.")
+        if not await self._unlock(channel, f"Unlock by {ctx.author}: {reason}"):
+            await ctx.send(f"❌ Could not unlock {channel.mention}: check my permissions.")
             return
         await self._log_lockdown(ctx.guild, f"Unlock channel {channel.name}", ctx.author, 1)
-        await ctx.send(f"🔓 Salon {channel.mention} deverrouille.")
+        await ctx.send(f"🔓 Channel {channel.mention} unlocked.")
 
     @commands.command()
     async def lockdownconfig(self, ctx):
-        """Affiche la configuration du systeme de lockdown."""
+        """Show the configuration of the lockdown system."""
         cfg = self.get_config(ctx.guild.id)
         embed = discord.Embed(title="Configuration Lockdown", color=discord.Color.orange())
         role = f"<@&{cfg['lockdown_role_id']}>" if cfg["lockdown_role_id"] else "—"
         embed.add_field(name="Role lockdown", value=role, inline=True)
         log_ch = f"<#{cfg['log_channel_id']}>" if cfg["log_channel_id"] else "—"
-        embed.add_field(name="Canal logs", value=log_ch, inline=True)
+        embed.add_field(name="Log channel", value=log_ch, inline=True)
         embed.add_field(name="Auto-lock mass-join", value="✅" if cfg["auto_lockon_mass_join"] else "❌", inline=True)
-        embed.add_field(name="Seuil mass-join", value=str(cfg["mass_join_threshold"]), inline=True)
-        embed.add_field(name="Fenetre (s)", value=str(cfg["mass_join_window_seconds"]), inline=True)
+        embed.add_field(name="Mass-join threshold", value=str(cfg["mass_join_threshold"]), inline=True)
+        embed.add_field(name="Window (s)", value=str(cfg["mass_join_window_seconds"]), inline=True)
         await ctx.send(embed=embed)
 
     @commands.command()
     async def lockdownrole(self, ctx, role: discord.Role = None):
-        """Definit le role a assigner en mode lockdown."""
+        """Set the role to assign in lockdown mode."""
         if role is None:
             self.save_config(ctx.guild.id, lockdown_role_id=None)
-            await ctx.send("Role lockdown retire.")
+            await ctx.send("Lockdown role removed.")
         else:
             self.save_config(ctx.guild.id, lockdown_role_id=role.id)
-            await ctx.send(f"✅ Role lockdown defini sur {role.mention}.")
+            await ctx.send(f"✅ Lockdown role set to {role.mention}.")
 
     @commands.command()
     async def lockdownlog(self, ctx, channel: discord.TextChannel = None):
-        """Definit le canal de logs du lockdown."""
+        """Set the lockdown log channel."""
         if channel is None:
             self.save_config(ctx.guild.id, log_channel_id=None)
-            await ctx.send("Logs lockdown desactives.")
+            await ctx.send("Lockdown logs disabled.")
         else:
             self.save_config(ctx.guild.id, log_channel_id=channel.id)
-            await ctx.send(f"✅ Canal de logs lockdown defini sur {channel.mention}.")
+            await ctx.send(f"✅ Lockdown log channel set to {channel.mention}.")
 
     @commands.command()
     async def lockdownmassjoin(self, ctx, threshold: int = None, window: int = None):
-        """Configure le lockdown automatique sur mass-join."""
+        """Configure the automatic lockdown on mass-join."""
         if threshold is not None:
             self.save_config(ctx.guild.id, mass_join_threshold=threshold)
         if window is not None:
@@ -228,12 +228,12 @@ class cmdlockdown(commands.Cog):
 
     @commands.command()
     async def lockdownauto(self, ctx, state: str = None):
-        """Active/desactive le lockdown automatique sur mass-join."""
+        """Enable/disable the automatic lockdown on mass-join."""
         if state is None or state.lower() not in ("on", "off"):
             await ctx.send("Usage: `,lockdownauto on|off`")
             return
         self.save_config(ctx.guild.id, auto_lockon_mass_join=(state.lower() == "on"))
-        await ctx.send(f"✅ Auto-lock mass-join {'active' if state.lower() == 'on' else 'desactive'}.")
+        await ctx.send(f"✅ Mass-join auto-lock {'enabled' if state.lower() == 'on' else 'disabled'}.")
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
@@ -254,13 +254,13 @@ class cmdlockdown(commands.Cog):
             for channel in member.guild.text_channels:
                 await self._lock(
                     channel,
-                    f"Lockdown auto: mass-join detecte ({cfg['mass_join_threshold']} joins en {window}s)",
+                    f"Auto lockdown: mass-join detected ({cfg['mass_join_threshold']} joins in {window}s)",
                 )
             log_channel = self.bot.get_channel(cfg["log_channel_id"]) if cfg["log_channel_id"] else None
             if log_channel:
                 embed = discord.Embed(
                     title="🔒 Lockdown auto-active",
-                    description=f"Mass-join detecte : {cfg['mass_join_threshold']} joins en {window}s.\nTous les salons ont ete verrouilles.",
+                    description=f"Mass-join detected: {cfg['mass_join_threshold']} joins in {window}s.\nAll the channels were locked.",
                     color=discord.Color.red(),
                 )
                 try:

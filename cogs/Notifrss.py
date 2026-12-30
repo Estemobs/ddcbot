@@ -82,8 +82,8 @@ class cmdrss(commands.Cog):
         return list(compacted.values())
 
     async def _get_next_episode(self, show_name, user_id, after_date=None):
-        """Prochain episode, None s'il n'y en a pas. Leve une exception si TVmaze
-        ne repond pas : ce n'est pas la fin de la serie."""
+        """Next episode, None if there is none. Raises an exception if TVmaze does
+        not answer: that is not the end of the show."""
         show_url = f'https://api.tvmaze.com/singlesearch/shows?q={quote(show_name, safe="")}&embed=episodes'
         try:
             show_data = await get_json(show_url)
@@ -159,12 +159,12 @@ class cmdrss(commands.Cog):
                         )
                     except Exception as exc:
                         # Nothing is sent nor deleted: the next round tries again
-                        print(f"[DEBUG] TVmaze injoignable pour {show_name}: {exc}")
+                        print(f"[DEBUG] TVmaze unreachable for {show_name}: {exc}")
                         continue
 
                     # Yesterday's is still pending when TVmaze was down until midnight
                     if airdate.date() >= yesterday:
-                        message = f"Un nouvel épisode de {show_name} (S{season}E{number}) est maintenant disponible ! <@{user_id}>"
+                        message = f"A new episode of {show_name} (S{season}E{number}) is now available! <@{user_id}>"
                         notifications_to_send.setdefault(user_id, []).append(message)
 
                     if next_notification:
@@ -177,7 +177,7 @@ class cmdrss(commands.Cog):
                     else:
                         self.delete_notification(notification["id"])
 
-            # Envoie les notifications par utilisateur pour éviter les doublons et le mélange des messages
+            # Send the notifications per user, to avoid duplicates and mixed-up messages
             for user_id, messages in notifications_to_send.items():
                 try:
                     user = await self.bot.fetch_user(user_id)
@@ -192,14 +192,14 @@ class cmdrss(commands.Cog):
                     if is_outage(exc):  # kept for the next round
                         self._unsent[user_id] = messages
                     else:
-                        print(f"[DEBUG] Sorties non envoyées à {user_id}: {exc}")
+                        print(f"[DEBUG] Releases not sent to {user_id}: {exc}")
 
     async def _notification_loop(self):
         while True:
             try:
                 await self.check_notifications()
             except Exception as exc:
-                print(f"[DEBUG] Erreur boucle des sorties: {exc}")
+                print(f"[DEBUG] Release loop error: {exc}")
             await asyncio.sleep(3600)
 
     @commands.Cog.listener()
@@ -208,21 +208,21 @@ class cmdrss(commands.Cog):
             self._notification_task = asyncio.create_task(self._notification_loop())
 
     async def _ask(self, ctx):
-        """Prochain message de l'auteur dans ce salon, None apres 60 secondes."""
+        """Next message of the author in this channel, None after 60 seconds."""
         try:
             return await self.bot.wait_for(
                 'message', timeout=60.0,
                 check=lambda m: m.author == ctx.author and m.channel == ctx.channel,
             )
         except asyncio.TimeoutError:
-            await ctx.send("Le temps imparti est écoulé. La commande a été annulée.")
+            await ctx.send("Time is up. The command was cancelled.")
             return None
 
-    # commande pour créer un abonnement
+    # command that creates a subscription
     @commands.command()
     async def subscribe(self, ctx):
         # ask user for show name
-        await ctx.send("Entrez le nom d'une série / film / anime:")
+        await ctx.send("Enter the name of a show / film / anime:")
         msg = await self._ask(ctx)
         if msg is None:
             return
@@ -233,12 +233,12 @@ class cmdrss(commands.Cog):
         try:
             search_results = await get_json(search_url)
         except Exception:
-            await ctx.send("Impossible de contacter l'API de recherche. Réessayez plus tard.")
+            await ctx.send("Could not reach the search API. Try again later.")
             return
 
         # check if search found any shows
         if len(search_results) == 0:
-            await ctx.send("Aucune série / film / anime trouvée.")
+            await ctx.send("No show / film / anime found.")
             return
 
         # display search results
@@ -264,16 +264,16 @@ class cmdrss(commands.Cog):
                 await ctx.send(message)
 
         # ask user to select an option
-        await ctx.send("Sélectionnez un numéro:")
+        await ctx.send("Pick a number:")
         msg = await self._ask(ctx)
         if msg is None:
             return
         if not msg.content.isdecimal():
-            await ctx.send("Option invalide.")
+            await ctx.send("Invalid option.")
             return
         choice = int(msg.content)
         if choice <= 0 or choice > len(options):
-            await ctx.send("Option invalide.")
+            await ctx.send("Invalid option.")
             return
         options = list(options)
         selected_option = options[choice-1]
@@ -284,7 +284,7 @@ class cmdrss(commands.Cog):
         try:
             show_data = await get_json(show_url)
         except Exception:
-            await ctx.send("Impossible de récupérer les épisodes. Réessayez plus tard.")
+            await ctx.send("Could not fetch the episodes. Try again later.")
             return
 
         # get future episode release dates
@@ -302,26 +302,26 @@ class cmdrss(commands.Cog):
                 future_episodes.append((episode.get('season'), episode.get('number'), airdate))
 
         # display future episodes
-        await ctx.send(f"Prochains épisodes de {show_name}:")
+        await ctx.send(f"Next episodes of {show_name}:")
         no_episodes = True
         for season, number, airdate in future_episodes:
             episode_str = ""
             if season:
-                episode_str += f"Saison {season}"
+                episode_str += f"Season {season}"
             if number:
-                episode_str += f", Épisode {number}"
+                episode_str += f", Episode {number}"
             if airdate:
                 episode_str += f": {airdate.strftime('%d/%m/%Y')}"
             if episode_str:
                 await ctx.send(episode_str)
                 no_episodes = False
         if no_episodes:
-            await ctx.send("Aucun épisode à venir.")
+            await ctx.send("No upcoming episode.")
 
         try:
             next_episode = await self._get_next_episode(show_name, ctx.author.id)
         except Exception:
-            await ctx.send("Impossible de récupérer les épisodes. Réessayez plus tard.")
+            await ctx.send("Could not fetch the episodes. Try again later.")
             return
         async with self.notification_lock:
             self.delete_user_notifications_for_show(ctx.author.id, show_name)
@@ -332,11 +332,11 @@ class cmdrss(commands.Cog):
                 )
 
         if next_episode:
-            await ctx.send(f"Je vous notifierai en message privé lorsque les nouveaux épisodes de {show_name} sortiront.")
+            await ctx.send(f"I will send you a direct message when new episodes of {show_name} come out.")
         else:
-            await ctx.send("Aucun épisode à venir.")
+            await ctx.send("No upcoming episode.")
 
-    # commande pour voir la liste des notfications
+    # command that shows the list of notifications
     @commands.command()
     async def notifications(self, ctx):
         user_id = ctx.author.id
@@ -351,18 +351,18 @@ class cmdrss(commands.Cog):
                 found_notifications.append(notification)
 
         if found_notifications:
-            embed = discord.Embed(title="Liste des notifications")
+            embed = discord.Embed(title="List of notifications")
             for notification in found_notifications:
                 airdate = datetime.fromisoformat(notification["airdate"]).strftime('%d/%m/%Y')
                 embed.colour = discord.Colour.green()
-                embed.add_field(name=f"**{notification['show_name']}**", value=f"Saison {notification['season']}, épisode {notification['number']}\nDiffusion prévue le {airdate}", inline=False)
+                embed.add_field(name=f"**{notification['show_name']}**", value=f"Season {notification['season']}, episode {notification['number']}\nAirs on {airdate}", inline=False)
             await ctx.send(embed=embed)
         else:
-            embed = discord.Embed(title="Liste des notifications", description="Vous n'avez pas de notifications enregistrées.")
+            embed = discord.Embed(title="List of notifications", description="You have no saved notification.")
             embed.colour = discord.Colour.red()
             await ctx.send(embed=embed)
 
-    # commande pour suprimmer une notifications
+    # command that deletes a notification
     @commands.command()
     async def delnotif(self, ctx):
         user_id = ctx.author.id
@@ -371,38 +371,38 @@ class cmdrss(commands.Cog):
         found_notifications = [n for n in all_notifications if n['user_id'] == user_id]
 
         if not found_notifications:
-            embed = discord.Embed(title="Liste des notifications", description="Vous n'avez pas de notifications enregistrées.")
+            embed = discord.Embed(title="List of notifications", description="You have no saved notification.")
             embed.colour = discord.Colour.red()
             await ctx.send(embed=embed)
             return
 
-        embed = discord.Embed(title="Liste des notifications")
+        embed = discord.Embed(title="List of notifications")
         for display_index, notification in enumerate(found_notifications, start=1):
             airdate = datetime.fromisoformat(notification["airdate"]).strftime('%d/%m/%Y')
             embed.colour = discord.Colour.green()
-            embed.add_field(name=f"**[{display_index}] {notification['show_name']}**", value=f"Saison {notification['season']}, épisode {notification['number']}\nDiffusion prévue le {airdate}", inline=False)
+            embed.add_field(name=f"**[{display_index}] {notification['show_name']}**", value=f"Season {notification['season']}, episode {notification['number']}\nAirs on {airdate}", inline=False)
         await ctx.send(embed=embed)
 
-        # Suppression de la série en fonction du numéro saisi par l'utilisateur
+        # Delete the show that matches the number entered by the user
         def check(message):
             return message.author == ctx.author and message.channel == ctx.channel
 
         try:
-            await ctx.send("**Veuillez entrer le numéro de la série que vous voulez supprimer.**")
+            await ctx.send("**Enter the number of the show you want to delete.**")
             message = await self.bot.wait_for('message', timeout=30.0, check=check)
             answer = message.content.strip()
             selection = int(answer) if answer.isdecimal() else 0
             if selection < 1 or selection > len(found_notifications):
-                await ctx.send("Le numéro saisi est invalide.")
+                await ctx.send("The number you entered is invalid.")
                 return
 
             selected_show_name = found_notifications[selection - 1]['show_name']
             async with self.notification_lock:
                 self.delete_user_notifications_for_show(user_id, selected_show_name)
 
-            await ctx.send(f"Toutes les notifications de {selected_show_name} ont été supprimées avec succès.")
+            await ctx.send(f"All the notifications of {selected_show_name} were deleted.")
         except asyncio.TimeoutError:
-            await ctx.send("Le temps imparti est écoulé. La commande a été annulée.")
+            await ctx.send("Time is up. The command was cancelled.")
 
 
 def setup(bot, db):

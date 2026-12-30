@@ -76,25 +76,25 @@ class TestI18n(unittest.TestCase):
     def setUp(self):
         self.db = Database(path=":memory:")
 
-    def test_default_is_french(self):
-        self.assertEqual(resolve_lang(self.db), "fr")
+    def test_default_is_english(self):
+        self.assertEqual(resolve_lang(self.db), "en")
 
     def test_guild_lang_overrides_user_lang(self):
-        self.db.execute("INSERT INTO guild_lang (guild_id, lang) VALUES (1, 'en')")
-        self.db.execute("INSERT INTO user_lang (user_id, lang) VALUES (2, 'fr')")
-        self.assertEqual(resolve_lang(self.db, guild_id=1, user_id=2), "en")
+        self.db.execute("INSERT INTO guild_lang (guild_id, lang) VALUES (1, 'fr')")
+        self.db.execute("INSERT INTO user_lang (user_id, lang) VALUES (2, 'en')")
+        self.assertEqual(resolve_lang(self.db, guild_id=1, user_id=2), "fr")
 
     def test_user_lang_fallback(self):
-        self.db.execute("INSERT INTO user_lang (user_id, lang) VALUES (2, 'en')")
-        self.assertEqual(resolve_lang(self.db, guild_id=5, user_id=2), "en")
+        self.db.execute("INSERT INTO user_lang (user_id, lang) VALUES (2, 'fr')")
+        self.assertEqual(resolve_lang(self.db, guild_id=5, user_id=2), "fr")
 
     def test_translation_fr_en(self):
-        self.assertEqual(t(self.db, "lang_changed", user_id=2, lang="en"), "Langue définie sur **en**.")
-        self.db.execute("INSERT INTO user_lang (user_id, lang) VALUES (2, 'en')")
         self.assertEqual(t(self.db, "lang_changed", user_id=2, lang="en"), "Language set to **en**.")
+        self.db.execute("INSERT INTO user_lang (user_id, lang) VALUES (2, 'fr')")
+        self.assertEqual(t(self.db, "lang_changed", user_id=2, lang="en"), "Langue définie sur **en**.")
 
     def test_unknown_key_falls_back_to_key(self):
-        self.assertEqual(t(self.db, "cle_inconnue"), "cle_inconnue")
+        self.assertEqual(t(self.db, "unknown_key"), "unknown_key")
 
 
 class TestLeveling(unittest.TestCase):
@@ -122,7 +122,7 @@ class TestTransactionLogging(unittest.TestCase):
     def test_log_transaction_stores_row(self):
         db = Database(path=":memory:")
         db.log_transaction(1, 42, 100.0, "work", "bonus=0")
-        db.log_transaction(1, 42, -20.0, "transfer", "vers autre")
+        db.log_transaction(1, 42, -20.0, "transfer", "to someone else")
         rows = db.fetchall(
             "SELECT amount, kind, detail FROM transactions WHERE user_id = 42 ORDER BY id"
         )

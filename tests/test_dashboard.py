@@ -9,7 +9,7 @@ import re
 import subprocess
 import unittest
 
-# Pointe la base du dashboard vers une base en memoire AVANT l'import du module.
+# Point the dashboard at an in-memory database BEFORE importing the module.
 os.environ["DDC_DB_PATH"] = ":memory:"
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -52,7 +52,7 @@ def _seed_six_pages(db):
     )
     db.execute(
         "INSERT INTO notifications (show_name, season, number, airdate, user_id) VALUES (?, ?, ?, ?, ?)",
-        ("Ma Serie", 1, 2, "2026-08-08", 111),
+        ("My Show", 1, 2, "2026-08-08", 111),
     )
     db.execute(
         "INSERT INTO guild_lang (guild_id, lang) VALUES (?, ?)",
@@ -85,19 +85,19 @@ class TestDashboardSixNewPages(unittest.TestCase):
     def test_steam_page_advertises_no_api_key(self):
         resp = self.client.get(f"/guild/{GUILD}/steam")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("Sans cle d&#39;API", resp.text)
+        self.assertIn("No API key", resp.text)
         self.assertNotIn('name="api_key"', resp.text)
 
     def test_work_income_page(self):
         resp = self.client.get(f"/guild/{GUILD}/work")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("Travail", resp.text)
+        self.assertIn("Work", resp.text)
         self.assertIn("10", resp.text)
 
     def test_rss_page(self):
         resp = self.client.get(f"/guild/{GUILD}/rss")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("Ma Serie", resp.text)
+        self.assertIn("My Show", resp.text)
 
     def test_lang_page(self):
         resp = self.client.get(f"/guild/{GUILD}/lang")
@@ -181,7 +181,7 @@ class TestDashboardAPI(unittest.TestCase):
     def test_api_rss(self):
         resp = self.client.get(f"/api/guild/{GUILD}/rss")
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()["notifications"][0]["show_name"], "Ma Serie")
+        self.assertEqual(resp.json()["notifications"][0]["show_name"], "My Show")
 
     def test_api_lang(self):
         resp = self.client.get(f"/api/guild/{GUILD}/lang")
@@ -235,25 +235,25 @@ class TestDashboardConfigPosts(unittest.TestCase):
 
     def test_notes_add_delete(self):
         resp = self.client.post(
-            f"/guild/{GUILD}/notes/add", data={"title": "TitreTest", "content": "Contenu"}
+            f"/guild/{GUILD}/notes/add", data={"title": "TestTitle", "content": "Content"}
         )
         self.assertEqual(resp.status_code, 303)
         row = dashboard.db.fetchone(
-            "SELECT * FROM notes WHERE guild_id = ? AND title = 'TitreTest'", (GUILD,)
+            "SELECT * FROM notes WHERE guild_id = ? AND title = 'TestTitle'", (GUILD,)
         )
         self.assertIsNotNone(row)
         resp = self.client.post(
-            f"/guild/{GUILD}/notes/delete", data={"title": "TitreTest", "scope": str(GUILD)}
+            f"/guild/{GUILD}/notes/delete", data={"title": "TestTitle", "scope": str(GUILD)}
         )
         self.assertEqual(resp.status_code, 303)
         row = dashboard.db.fetchone(
-            "SELECT * FROM notes WHERE guild_id = ? AND title = 'TitreTest'", (GUILD,)
+            "SELECT * FROM notes WHERE guild_id = ? AND title = 'TestTitle'", (GUILD,)
         )
         self.assertIsNone(row)
 
 
 class TestGuildIdentity(unittest.TestCase):
-    """Nom et logo des serveurs, alimentes par le bot dans guild_meta."""
+    """Server names and icons, fed by the bot into guild_meta."""
 
     def setUp(self):
         self._old_db = dashboard.db
@@ -278,38 +278,38 @@ class TestGuildIdentity(unittest.TestCase):
         self.assertIn(str(GUILD), resp.text)
 
     def test_shows_name_icon_and_member_count(self):
-        self._set_meta("Mon Serveur", "https://cdn.example/icon.png", 42)
+        self._set_meta("My Server", "https://cdn.example/icon.png", 42)
         resp = self.client.get(f"/guild/{GUILD}")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("Mon Serveur", resp.text)
+        self.assertIn("My Server", resp.text)
         self.assertIn("https://cdn.example/icon.png", resp.text)
-        self.assertIn("42 membres", resp.text)
+        self.assertIn("42 members", resp.text)
 
     def test_name_shown_on_home_page(self):
-        self._set_meta("Mon Serveur", None, 0)
+        self._set_meta("My Server", None, 0)
         resp = self.client.get("/")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("Mon Serveur", resp.text)
+        self.assertIn("My Server", resp.text)
 
     def test_guild_known_from_meta_alone(self):
         dashboard.db.execute(
-            "INSERT INTO guild_meta (guild_id, name) VALUES (?, ?)", (777, "Sans Config")
+            "INSERT INTO guild_meta (guild_id, name) VALUES (?, ?)", (777, "No Config")
         )
         self.assertIn(777, dashboard.get_guilds())
 
 
 class TestPerGuildNotes(unittest.TestCase):
-    """Les notes heritees (guild_id 0) restent visibles depuis chaque serveur."""
+    """Legacy notes (guild_id 0) stay visible from every server."""
 
     def setUp(self):
         self._old_db = dashboard.db
         dashboard.db = _fresh_db()
         dashboard.db.execute("INSERT INTO economy_config (guild_id) VALUES (?)", (GUILD,))
         dashboard.db.execute(
-            "INSERT INTO notes (guild_id, title, content) VALUES (0, 'ancienne', 'globale')"
+            "INSERT INTO notes (guild_id, title, content) VALUES (0, 'legacy', 'global')"
         )
         dashboard.db.execute(
-            "INSERT INTO notes (guild_id, title, content) VALUES (?, 'locale', 'du serveur')",
+            "INSERT INTO notes (guild_id, title, content) VALUES (?, 'local', 'from the server')",
             (GUILD,),
         )
         self.client = TestClient(dashboard.app, follow_redirects=False)
@@ -320,26 +320,26 @@ class TestPerGuildNotes(unittest.TestCase):
     def test_page_lists_guild_and_legacy_notes(self):
         resp = self.client.get(f"/guild/{GUILD}/notes")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("locale", resp.text)
-        self.assertIn("ancienne", resp.text)
+        self.assertIn("local", resp.text)
+        self.assertIn("legacy", resp.text)
 
     def test_delete_targets_the_requested_scope(self):
         resp = self.client.post(
-            f"/guild/{GUILD}/notes/delete", data={"title": "locale", "scope": str(GUILD)}
+            f"/guild/{GUILD}/notes/delete", data={"title": "local", "scope": str(GUILD)}
         )
         self.assertEqual(resp.status_code, 303)
         self.assertIsNotNone(
-            dashboard.db.fetchone("SELECT 1 FROM notes WHERE guild_id = 0 AND title = 'ancienne'")
+            dashboard.db.fetchone("SELECT 1 FROM notes WHERE guild_id = 0 AND title = 'legacy'")
         )
         self.assertIsNone(
             dashboard.db.fetchone(
-                "SELECT 1 FROM notes WHERE guild_id = ? AND title = 'locale'", (GUILD,)
+                "SELECT 1 FROM notes WHERE guild_id = ? AND title = 'local'", (GUILD,)
             )
         )
 
 
 class TestCasinoDashboard(unittest.TestCase):
-    """L'editeur de jeux : c'est la que le game master configure tout."""
+    """The game editor: this is where the game master configures everything."""
 
     def setUp(self):
         self._old_db = dashboard.db
@@ -355,14 +355,14 @@ class TestCasinoDashboard(unittest.TestCase):
 
     def test_create_game_normalises_the_name(self):
         resp = self.client.post(f"/guild/{GUILD}/casino/game/add", data={
-            "display_name": "Machine Saison 1", "kind": "weighted", "category": "machine",
+            "display_name": "Season Machine 1", "kind": "weighted", "category": "machine",
             "price": "3500", "cooldown_seconds": "0", "description": "",
             "dice": "2", "faces": "6", "win_amount": "0", "lose_amount": "0",
         })
         self.assertEqual(resp.status_code, 303)
-        game = dashboard.casino.get_game(GUILD, "machine-saison-1")
+        game = dashboard.casino.get_game(GUILD, "season-machine-1")
         self.assertIsNotNone(game)
-        self.assertEqual(game["display_name"], "Machine Saison 1")
+        self.assertEqual(game["display_name"], "Season Machine 1")
         self.assertEqual(game["price"], 3500)
 
     def test_lot_weight_round_trip(self):
@@ -385,22 +385,22 @@ class TestCasinoDashboard(unittest.TestCase):
         self.assertEqual(dashboard.casino.list_lots(game_id), [])
 
     def test_page_warns_about_games_that_mint_money(self):
-        game_id = dashboard.casino.create_game(GUILD, "dieu", display_name="Machine de DIEU",
+        game_id = dashboard.casino.create_game(GUILD, "god", display_name="GOD Machine",
                                                price=50000)
         for value in (100000, 35000):
             dashboard.casino.add_lot(game_id, "money", value)
         body = self.client.get(f"/guild/{GUILD}/casino").text
-        self.assertIn("Machine de DIEU", body)
+        self.assertIn("GOD Machine", body)
         self.assertIn("RTP 135", body)
 
     def test_access_conditions_round_trip(self):
         self.client.post(f"/guild/{GUILD}/casino/game/add", data={
-            "display_name": "Loto", "kind": "weighted", "category": "loto",
+            "display_name": "Lottery", "kind": "weighted", "category": "lottery",
             "price": "5000", "cooldown_seconds": "0", "description": "",
             "dice": "2", "faces": "6", "win_amount": "0", "lose_amount": "0",
             "access_ticket": "1", "access_price": "1", "access_roles": "777, 888",
         })
-        game = dashboard.casino.get_game(GUILD, "loto")
+        game = dashboard.casino.get_game(GUILD, "lottery")
         self.assertEqual(
             sorted((o["kind"], o["value"]) for o in game["access"]),
             [("price", ""), ("role", "777"), ("role", "888"), ("ticket", "")],
@@ -419,16 +419,16 @@ class TestCasinoDashboard(unittest.TestCase):
     def test_effects_are_configurable(self):
         resp = self.client.post(f"/guild/{GUILD}/casino/style", data={
             "animations_enabled": "1", "frame_count": "6", "frame_delay_ms": "400",
-            "reel_symbols": "🍀,💰,🎲", "reel_width": "4", "suspense_text": "Ça tourne",
+            "reel_symbols": "🍀,💰,🎲", "reel_width": "4", "suspense_text": "Spinning",
             "win_emoji": "🤑", "lose_emoji": "😭", "win_color": "#00FF00",
             "lose_color": "#FF0000", "jackpot_threshold": "50000",
-            "jackpot_text": "GROS LOT", "currency_symbol": "$",
+            "jackpot_text": "BIG PRIZE", "currency_symbol": "$",
         })
         self.assertEqual(resp.status_code, 303)
         style = dashboard.casino.get_style(GUILD)
         self.assertEqual(style["frame_count"], 6)
         self.assertEqual(style["reels"], ["🍀", "💰", "🎲"])
-        self.assertEqual(style["jackpot_text"], "GROS LOT")
+        self.assertEqual(style["jackpot_text"], "BIG PRIZE")
 
     def test_quest_creation_and_deletion(self):
         self.client.post(f"/guild/{GUILD}/casino/quest/add", data={
@@ -509,7 +509,7 @@ class TestNewModulePages(unittest.TestCase):
     def test_tempvoice_config_round_trip(self):
         self.client.post(f"/guild/{GUILD}/tempvoice/config", data={
             "hub_channel_id": "777", "category_id": "888",
-            "name_template": "Vocal de {user}", "user_limit": "5", "enabled": "1",
+            "name_template": "Voice of {user}", "user_limit": "5", "enabled": "1",
         })
         row = dashboard.db.fetchone(
             "SELECT * FROM tempvoice_config WHERE guild_id = ?", (GUILD,)
@@ -615,25 +615,25 @@ class TestNewModulePages(unittest.TestCase):
 
     def test_embed_save_normalises_fields(self):
         self.client.post(f"/guild/{GUILD}/embeds/save", data={
-            "name": "reglement", "title": "Règles", "description": "Sois sympa",
+            "name": "rules", "title": "Rules", "description": "Be nice",
             "color": "#FF0000", "url": "", "author_name": "", "author_icon": "",
             "footer_text": "", "image_url": "", "thumbnail_url": "", "content": "",
-            "fields_json": '[{"name":"1","value":"ok"},{"name":"vide","value":""}]',
+            "fields_json": '[{"name":"1","value":"ok"},{"name":"empty","value":""}]',
         })
         row = dashboard.db.fetchone("SELECT * FROM embeds WHERE guild_id = ?", (GUILD,))
-        self.assertEqual(row["name"], "reglement")
-        # Le champ dont la valeur est vide serait refuse par Discord.
+        self.assertEqual(row["name"], "rules")
+        # Discord would refuse the field whose value is empty.
         self.assertEqual(len(json.loads(row["fields_json"])), 1)
 
     def test_embed_save_tolerates_broken_field_json(self):
         self.client.post(f"/guild/{GUILD}/embeds/save", data={
-            "name": "casse", "title": "x", "description": "", "color": "#00FF00",
+            "name": "broken", "title": "x", "description": "", "color": "#00FF00",
             "url": "", "author_name": "", "author_icon": "", "footer_text": "",
             "image_url": "", "thumbnail_url": "", "content": "",
-            "fields_json": "{pas du json",
+            "fields_json": "{not json",
         })
         row = dashboard.db.fetchone(
-            "SELECT fields_json FROM embeds WHERE guild_id = ? AND name = 'casse'", (GUILD,)
+            "SELECT fields_json FROM embeds WHERE guild_id = ? AND name = 'broken'", (GUILD,)
         )
         self.assertEqual(row["fields_json"], "[]")
 
@@ -682,11 +682,11 @@ class TestNewModulePages(unittest.TestCase):
 
     def test_automation_save_drops_unknown_actions(self):
         self.client.post(f"/guild/{GUILD}/automations/save", data={
-            "name": "Accueil", "event": "member_join", "match_type": "any",
+            "name": "Welcome rule", "event": "member_join", "match_type": "any",
             "match_value": "",
             "actions_json": json.dumps([
-                {"kind": "send_message", "target": "555", "value": "Bienvenue {user} !"},
-                {"kind": "lancer_les_missiles", "value": "x"},
+                {"kind": "send_message", "target": "555", "value": "Welcome {user} !"},
+                {"kind": "launch_the_missiles", "value": "x"},
             ]),
             "cooldown_seconds": "0",
         })
@@ -718,14 +718,14 @@ class TestNewModulePages(unittest.TestCase):
 
     def test_welcome_panel_config(self):
         self.client.post(f"/guild/{GUILD}/welcomepanel/config", data={
-            "channel_id": "777", "embed_name": "reglement",
-            "greet_template": "Salut {user}", "enabled": "1",
+            "channel_id": "777", "embed_name": "rules",
+            "greet_template": "Hello {user}", "enabled": "1",
         })
         row = dashboard.db.fetchone(
             "SELECT * FROM welcome_panel WHERE guild_id = ?", (GUILD,)
         )
         self.assertEqual((row["channel_id"], row["embed_name"], row["enabled"]),
-                         (777, "reglement", 1))
+                         (777, "rules", 1))
 
     def test_unknown_stats_kind_is_rejected(self):
         self.client.post(f"/guild/{GUILD}/statschannels/add", data={
@@ -759,7 +759,7 @@ class TestDashboardAuth(unittest.TestCase):
     def test_page_requires_login(self):
         resp = self.client.get("/")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("Token", resp.text)
+        self.assertIn("token", resp.text.lower())
 
     def test_api_returns_401_without_auth(self):
         resp = self.client.get("/api/stats")
@@ -779,14 +779,14 @@ class TestDashboardAuth(unittest.TestCase):
     def test_login_wrong_token(self):
         resp = self.client.post("/login", data={"token": "bad"})
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("Token invalide", resp.text)
+        self.assertIn("Invalid token", resp.text)
 
-    def test_api_key_vide_refusee(self):
+    def test_empty_api_key_is_refused(self):
         dashboard.API_KEY = ""
         resp = self.client.get("/api/stats", headers={"X-API-Key": ""})
         self.assertEqual(resp.status_code, 401)
 
-    def test_sans_token_dashboard_desactive(self):
+    def test_dashboard_is_disabled_without_a_token(self):
         old_allow = dashboard.ALLOW_NO_AUTH
         dashboard.DASHBOARD_TOKEN = ""
         dashboard.ALLOW_NO_AUTH = False
@@ -801,7 +801,7 @@ class TestDashboardAuth(unittest.TestCase):
         for _ in range(6):
             self.client.post("/login", data={"token": "bad"})
         resp = self.client.post("/login", data={"token": "bad"})
-        self.assertIn("Trop de tentatives", resp.text)
+        self.assertIn("Too many attempts", resp.text)
 
 
 class TestDashboardI18n(unittest.TestCase):
@@ -813,19 +813,19 @@ class TestDashboardI18n(unittest.TestCase):
     def tearDown(self):
         dashboard.db = self._old_db
 
-    def test_french_by_default(self):
+    def test_english_by_default(self):
         resp = self.client.get("/")
-        self.assertIn("Accueil", resp.text)
-
-    def test_english_via_query_param(self):
-        resp = self.client.get("/?lang=en")
         self.assertIn("Home", resp.text)
         self.assertNotIn("Accueil", resp.text)
 
-    def test_english_via_cookie(self):
-        self.client.cookies.set("dash_lang", "en")
+    def test_french_via_query_param(self):
+        resp = self.client.get("/?lang=fr")
+        self.assertIn("Accueil", resp.text)
+
+    def test_french_via_cookie(self):
+        self.client.cookies.set("dash_lang", "fr")
         resp = self.client.get("/")
-        self.assertIn("Home", resp.text)
+        self.assertIn("Accueil", resp.text)
 
     def test_guild_page_translation(self):
         resp = self.client.get(f"/guild/{GUILD}/economy?lang=en")

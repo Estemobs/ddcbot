@@ -4,13 +4,13 @@ import asyncio
 import aiohttp
 
 REFUSALS = {
-    400: "❌ Discord refuse cette demande : une valeur est trop longue ou hors limites.",
-    403: "❌ Discord me refuse cette action : il me manque une permission, "
-         "ou mon rôle est placé trop bas dans la liste des rôles.",
-    404: "❌ Introuvable sur Discord : identifiant erroné, ou élément déjà supprimé.",
+    400: "❌ Discord refuses this request: a value is too long or out of range.",
+    403: "❌ Discord refuses this action: I am missing a permission, "
+         "or my role is too low in the role list.",
+    404: "❌ Not found on Discord: wrong id, or already deleted.",
 }
 RETRY_WINDOW_SECONDS = 86400  # past a day, a late message is no longer worth sending
-UNEXPECTED = "❌ Une erreur inattendue est survenue. L'incident a ete journalise."
+UNEXPECTED = "❌ An unexpected error occurred. The incident has been logged."
 
 
 def is_outage(error: Exception) -> bool:
@@ -30,7 +30,7 @@ def failure_answer(error: Exception, http_error: type) -> str:
     *http_error* is discord.HTTPException: other libraries also have a `status`.
     """
     if isinstance(error, OverflowError):  # beyond what SQLite or a date can hold
-        return "❌ Ce nombre est trop grand."
+        return "❌ This number is too large."
     if isinstance(error, http_error):
         return REFUSALS.get(error.status, UNEXPECTED)
     return UNEXPECTED

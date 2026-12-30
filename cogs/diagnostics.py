@@ -299,9 +299,9 @@ class cmddiagnostics(commands.Cog):
         checks_total += 1
         if not missing_commands:
             checks_ok += 1
-            details.append("[OK] Registre commandes")
+            details.append("[OK] Command registry")
         else:
-            details.append(f"[KO] Commandes manquantes: {', '.join(missing_commands)}")
+            details.append(f"[KO] Missing commands: {', '.join(missing_commands)}")
 
         loaded_cogs = sorted(self.bot.cogs.keys())
         checks_total += 1
@@ -309,7 +309,7 @@ class cmddiagnostics(commands.Cog):
             checks_ok += 1
             details.append(f"[OK] Cogs charges ({len(loaded_cogs)})")
         else:
-            details.append("[KO] Aucun cog charge")
+            details.append("[KO] No cog loaded")
 
         module_issues = []
         for module_name in REQUIRED_MODULES:
@@ -320,7 +320,7 @@ class cmddiagnostics(commands.Cog):
             except Exception as exc:
                 module_issues.append(f"{module_name}: {exc}")
         if not module_issues:
-            details.append("[OK] Modules Python requis")
+            details.append("[OK] Required Python modules")
         else:
             details.append("[KO] Modules manquants/invalides: " + " | ".join(module_issues))
 
@@ -334,7 +334,7 @@ class cmddiagnostics(commands.Cog):
         if not table_issues:
             details.append("[OK] Tables SQLite")
         else:
-            details.append("[KO] Tables manquantes: " + ", ".join(table_issues))
+            details.append("[KO] Missing tables: " + ", ".join(table_issues))
 
         if mode == "deep":
             callback_issues = []
@@ -346,7 +346,7 @@ class cmddiagnostics(commands.Cog):
                     callback_issues.append(f"{command_name}: absent")
                     continue
                 if not callable(getattr(command, "callback", None)):
-                    callback_issues.append(f"{command_name}: callback invalide")
+                    callback_issues.append(f"{command_name}: invalid callback")
                     continue
                 checks_ok += 1
 
@@ -357,23 +357,23 @@ class cmddiagnostics(commands.Cog):
                     checks_ok += 1
 
             if callback_issues:
-                details.append("[KO] Callbacks commandes: " + " | ".join(callback_issues))
+                details.append("[KO] Command callbacks: " + " | ".join(callback_issues))
             else:
-                details.append("[OK] Callbacks commandes")
+                details.append("[OK] Command callbacks")
 
             if check_issues:
-                details.append("[KO] Structure checks commandes: " + " | ".join(check_issues))
+                details.append("[KO] Command checks structure: " + " | ".join(check_issues))
             else:
-                details.append("[OK] Structure checks commandes")
+                details.append("[OK] Command checks structure")
 
             checks_total += 1
             integrity_row = self.db.fetchone("PRAGMA integrity_check")
-            integrity_status = integrity_row[0] if integrity_row else "inconnue"
+            integrity_status = integrity_row[0] if integrity_row else "unknown"
             if integrity_status == "ok":
                 checks_ok += 1
-                details.append("[OK] Integrite base SQLite")
+                details.append("[OK] SQLite database integrity")
             else:
-                details.append(f"[KO] Integrite base SQLite: {integrity_status}")
+                details.append(f"[KO] SQLite database integrity: {integrity_status}")
 
         return {
             "checks_ok": checks_ok,
@@ -387,7 +387,7 @@ class cmddiagnostics(commands.Cog):
     async def selftest(self, ctx, mode: str = "basic"):
         mode = mode.lower().strip()
         if mode not in {"basic", "deep"}:
-            await ctx.send("Mode invalide. Utilisez `,selftest` ou `,selftest deep`.")
+            await ctx.send("Invalid mode. Use `,selftest` or `,selftest deep`.")
             return
 
         result = self.run_selftest(mode=mode)
@@ -402,17 +402,17 @@ class cmddiagnostics(commands.Cog):
 
         embed = discord.Embed(
             title="Selftest Bot",
-            description=f"Diagnostic global des commandes et fonctionnalites (mode: {mode}).",
+            description=f"Global diagnostic of the commands and features (mode: {mode}).",
             color=color,
         )
-        embed.add_field(name="Resultat", value=ratio, inline=False)
-        embed.add_field(name="Cogs", value=", ".join(loaded_cogs) if loaded_cogs else "Aucun", inline=False)
+        embed.add_field(name="Result", value=ratio, inline=False)
+        embed.add_field(name="Cogs", value=", ".join(loaded_cogs) if loaded_cogs else "None", inline=False)
 
         if missing_commands:
             missing_preview = ", ".join(missing_commands[:15])
             if len(missing_commands) > 15:
                 missing_preview += ", ..."
-            embed.add_field(name="Commandes manquantes", value=missing_preview, inline=False)
+            embed.add_field(name="Missing commands", value=missing_preview, inline=False)
 
         await ctx.send(embed=embed)
 

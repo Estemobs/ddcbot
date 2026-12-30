@@ -20,7 +20,7 @@ OTHER = 222
 PLAYER = 42
 
 
-# ── Anniversaires ────────────────────────────────────────────────────────────
+# ── Birthdays ────────────────────────────────────────────────────────────────
 
 class TestParseBirthday(unittest.TestCase):
     def test_common_formats(self):
@@ -35,11 +35,11 @@ class TestParseBirthday(unittest.TestCase):
         self.assertEqual(parse_birthday("24/12"), (24, 12, None))
 
     def test_29_february_is_accepted_without_a_year(self):
-        """C'est une date valide, simplement rare : la refuser serait un bug."""
+        """This is a valid date, just a rare one: refusing it would be a bug."""
         self.assertEqual(parse_birthday("29/02"), (29, 2, None))
 
     def test_impossible_dates_are_refused(self):
-        for text in ("32/01", "01/13", "31/02", "0/5", "", "demain", "12"):
+        for text in ("32/01", "01/13", "31/02", "0/5", "", "tomorrow", "12"):
             with self.subTest(text=text):
                 self.assertIsNone(parse_birthday(text))
 
@@ -50,8 +50,8 @@ class TestParseBirthday(unittest.TestCase):
 
 class TestBirthdayHelpers(unittest.TestCase):
     def test_format_with_and_without_year(self):
-        self.assertEqual(format_birthday(24, 12), "24 decembre")
-        self.assertEqual(format_birthday(1, 1, 2001), "1 janvier 2001")
+        self.assertEqual(format_birthday(24, 12), "24 December")
+        self.assertEqual(format_birthday(1, 1, 2001), "1 January 2001")
 
     def test_age_is_none_without_a_year(self):
         self.assertIsNone(age_on(24, 12, None, dt.date(2026, 12, 24)))
@@ -66,7 +66,7 @@ class TestBirthdayHelpers(unittest.TestCase):
         self.assertEqual(days_until(1, 1, dt.date(2026, 12, 31)), 1)
 
     def test_29_february_falls_back_to_march_first(self):
-        """2027 n'est pas bissextile : l'anniversaire tombe le 1er mars."""
+        """2027 is not a leap year: the birthday falls on 1 March."""
         self.assertEqual(days_until(29, 2, dt.date(2027, 3, 1)), 0)
 
 
@@ -103,7 +103,7 @@ class TestBirthdayStorage(unittest.TestCase):
 
     def test_upcoming_is_sorted_by_proximity(self):
         today = dt.date(2026, 6, 15)
-        self.cog.set_birthday(GUILD, 1, 20, 6)   # dans 5 jours
+        self.cog.set_birthday(GUILD, 1, 20, 6)   # in 5 days
         self.cog.set_birthday(GUILD, 2, 15, 6)   # aujourd'hui
         self.cog.set_birthday(GUILD, 3, 1, 6)    # l'an prochain
         self.assertEqual([e["user_id"] for e in self.cog.upcoming(GUILD, today)], [2, 1, 3])
@@ -121,7 +121,7 @@ class TestBirthdayStorage(unittest.TestCase):
         self.assertEqual(self.cog.announced_before(GUILD, "2026-12-25"), [])
 
 
-# ── Vocaux temporaires ───────────────────────────────────────────────────────
+# ── Temporary voice channels ────────────────────────────────────────────────
 
 class TestTempVoice(unittest.TestCase):
     def setUp(self):
@@ -130,7 +130,7 @@ class TestTempVoice(unittest.TestCase):
     def test_defaults(self):
         cfg = self.cog.get_config(GUILD)
         self.assertIsNone(cfg["hub_channel_id"])
-        self.assertEqual(cfg["name_template"], "Salon de {user}")
+        self.assertEqual(cfg["name_template"], "{user}'s channel")
 
     def test_config_round_trip(self):
         self.cog.set_config(GUILD, hub_channel_id=7, user_limit=5)
@@ -155,7 +155,7 @@ class TestTempVoice(unittest.TestCase):
     def test_name_template_substitutes_variables(self):
         member = MagicMock()
         member.display_name = "estemobs"
-        self.assertEqual(self.cog.render_name("Salon de {user}", member), "Salon de estemobs")
+        self.assertEqual(self.cog.render_name("{user}'s channel", member), "estemobs's channel")
         self.assertEqual(self.cog.render_name("{user} ({count})", member, 3), "estemobs (3)")
 
     def test_name_is_truncated_to_discords_limit(self):
@@ -166,12 +166,12 @@ class TestTempVoice(unittest.TestCase):
     def test_empty_template_falls_back(self):
         member = MagicMock()
         member.display_name = "estemobs"
-        self.assertEqual(self.cog.render_name("", member), "Salon de estemobs")
+        self.assertEqual(self.cog.render_name("", member), "estemobs's channel")
 
 
-# ── Salons de statistiques ───────────────────────────────────────────────────
+# ── Statistics channels ─────────────────────────────────────────────────────
 
-def _fake_guild(members=10, bots=2, roles=3, channels=5, boosts=1, name="Serveur"):
+def _fake_guild(members=10, bots=2, roles=3, channels=5, boosts=1, name="Server"):
     guild = MagicMock()
     guild.name = name
     guild.member_count = members
@@ -219,11 +219,11 @@ class TestStatsChannels(unittest.TestCase):
 
     def test_render_substitutes_label_and_value(self):
         entry = {"kind": "members", "template": "{label} : {value}", "role_id": None}
-        self.assertEqual(self.cog.render(self.guild, entry), "Membres : 10")
+        self.assertEqual(self.cog.render(self.guild, entry), "Members : 10")
 
     def test_render_supports_a_free_template(self):
-        entry = {"kind": "members", "template": "👥 {value} membres", "role_id": None}
-        self.assertEqual(self.cog.render(self.guild, entry), "👥 10 membres")
+        entry = {"kind": "members", "template": "👥 {value} members", "role_id": None}
+        self.assertEqual(self.cog.render(self.guild, entry), "👥 10 members")
 
     def test_render_truncates_to_discords_limit(self):
         entry = {"kind": "members", "template": "x" * 200, "role_id": None}
@@ -249,10 +249,10 @@ class TestStatsChannels(unittest.TestCase):
         self.assertEqual(self.cog.list_channels(OTHER), [])
 
     def test_last_value_is_remembered_to_avoid_useless_renames(self):
-        """Discord limite a 2 renommages / 10 min : on n'ecrit que si ca change."""
+        """Discord allows 2 renames per 10 min: only write when something changes."""
         self.cog.add_channel(GUILD, 900, "members")
-        self.cog.remember(900, "Membres : 10", 1234.0)
-        self.assertEqual(self.cog.list_channels(GUILD)[0]["last_value"], "Membres : 10")
+        self.cog.remember(900, "Members : 10", 1234.0)
+        self.assertEqual(self.cog.list_channels(GUILD)[0]["last_value"], "Members : 10")
 
 
 if __name__ == "__main__":

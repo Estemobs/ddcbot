@@ -1,7 +1,7 @@
--- Tables jusqu'ici creees a la main par les cogs (custom.py, poll.py, twitch.py)
--- au lieu de passer par les migrations : elles echappaient donc au suivi de
--- schema_migrations et a EXPECTED_TABLES du selftest. Definitions reprises a
--- l'identique (CREATE TABLE IF NOT EXISTS : aucun effet sur une base existante).
+-- Tables created by hand until now by the cogs (custom.py, poll.py, twitch.py)
+-- instead of going through the migrations: they escaped the tracking of
+-- schema_migrations and the EXPECTED_TABLES of the selftest. Same definitions
+-- as before (CREATE TABLE IF NOT EXISTS: no effect on an existing database).
 
 CREATE TABLE IF NOT EXISTS custom_commands (
     guild_id INTEGER,

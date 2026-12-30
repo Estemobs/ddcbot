@@ -1,6 +1,6 @@
--- Messages Embed enregistres, reutilisables et modifiables apres envoi.
--- channel_id/message_id retiennent le dernier envoi : c'est ce qui permet de
--- corriger une annonce en place au lieu d'en reposter une.
+-- Saved Embed messages, reusable and editable after they are sent.
+-- channel_id/message_id keep the last sending: this is what makes it possible to
+-- fix an announcement in place instead of posting a new one.
 CREATE TABLE IF NOT EXISTS embeds (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id INTEGER NOT NULL,
@@ -15,15 +15,15 @@ CREATE TABLE IF NOT EXISTS embeds (
     image_url TEXT NOT NULL DEFAULT '',
     thumbnail_url TEXT NOT NULL DEFAULT '',
     fields_json TEXT NOT NULL DEFAULT '[]',
-    content TEXT NOT NULL DEFAULT '',      -- texte hors embed (mentions)
+    content TEXT NOT NULL DEFAULT '',      -- text outside the embed (mentions)
     channel_id INTEGER,
     message_id INTEGER,
     updated_at REAL NOT NULL DEFAULT (unixepoch()),
     UNIQUE (guild_id, name)
 );
 
--- Miroir des emojis du serveur. Le dashboard n'a pas de connexion Discord :
--- sans ce miroir il ne peut rien afficher, comme pour guild_meta.
+-- Mirror of the server emojis. The dashboard has no Discord connection: without
+-- this mirror it cannot show anything, as for guild_meta.
 CREATE TABLE IF NOT EXISTS guild_emojis (
     emoji_id INTEGER PRIMARY KEY,
     guild_id INTEGER NOT NULL,

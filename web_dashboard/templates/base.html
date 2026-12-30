@@ -145,7 +145,7 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeNav();
   });
-  // Garde le lien actif visible dans une nav longue.
+  // Keep the active link visible in a long nav.
   (function () {
     var active = document.querySelector('.sidebar nav a.active');
     if (active) active.scrollIntoView({ block: 'nearest' });

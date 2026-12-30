@@ -1,8 +1,8 @@
-"""Starboard : republie dans un salon dedie les messages qui recoivent assez
-de reactions avec l'emoji configure.
+"""Starboard: republishes in a dedicated channel the messages that get enough
+reactions with the configured emoji.
 
-Le nombre d'etoiles est relu sur le message Discord a chaque reaction (pas de
-compteur maintenu a la main : un retrait/ajout ne peut donc pas le fausser).
+The number of stars is read again from the Discord message at each reaction (no
+counter kept by hand, so a removed/added reaction cannot make it wrong).
 """
 import asyncio
 
@@ -24,7 +24,7 @@ CONFIG_DEFAULTS = {
 
 
 def count_stars(message, emoji: str) -> int:
-    """Nombre de reactions `emoji` sur le message, hors reaction du bot."""
+    """Number of `emoji` reactions on the message, without the bot's own."""
     for reaction in getattr(message, "reactions", None) or []:
         if emoji_key(reaction.emoji) == emoji_key(emoji):
             return max(0, reaction.count - (1 if getattr(reaction, "me", False) else 0))
@@ -57,10 +57,10 @@ class cmdstarboard(commands.Cog):
         return cfg
 
     def update_starboard_config(self, guild_id: int, **fields):
-        """Met a jour uniquement les champs fournis (les autres sont conserves)."""
+        """Update only the given fields (the others are kept)."""
         unknown = set(fields) - set(CONFIG_DEFAULTS)
         if unknown:
-            raise ValueError(f"Champs inconnus : {sorted(unknown)}")
+            raise ValueError(f"Unknown fields: {sorted(unknown)}")
         cfg = self.get_starboard_config(guild_id) or dict(CONFIG_DEFAULTS)
         cfg.update(fields)
         self.db.execute(
@@ -75,7 +75,7 @@ class cmdstarboard(commands.Cog):
         )
         return cfg
 
-    # Compatibilite avec l'ancienne API (dashboard, plugins).
+    # Compatibility with the old API (dashboard, plugins).
     def set_starboard_channel(self, guild_id: int, channel_id: int, **fields):
         return self.update_starboard_config(guild_id, channel_id=channel_id, **fields)
 
@@ -113,7 +113,7 @@ class cmdstarboard(commands.Cog):
             return False
         return True
 
-    # ── Rendu ────────────────────────────────────────────────────────────────
+    # ── Display ──────────────────────────────────────────────────────────────────────
 
     def build_embed(self, message, stars: int, emoji: str):
         embed = discord.Embed(
@@ -122,7 +122,7 @@ class cmdstarboard(commands.Cog):
             timestamp=message.created_at,
         )
         embed.set_author(name=message.author.display_name, icon_url=message.author.display_avatar.url)
-        embed.add_field(name="Source", value=f"[Aller au message]({message.jump_url})", inline=False)
+        embed.add_field(name="Source", value=f"[Go to the message]({message.jump_url})", inline=False)
         for attachment in message.attachments[:1]:
             embed.set_image(url=attachment.proxy_url)
         embed.set_footer(text=f"{emoji} {stars} · #{getattr(message.channel, 'name', '?')}")
@@ -139,7 +139,7 @@ class cmdstarboard(commands.Cog):
 
 
     async def sync_message(self, message, cfg: dict):
-        """Cree, met a jour ou retire l'entree starboard du message."""
+        """Create, update or remove the starboard entry of the message."""
         # One lock per message, so concurrent reactions cannot post it twice.
         # The entry holds [lock, users] and is dropped once nobody uses it.
         key = (message.guild.id, message.id)
@@ -208,26 +208,26 @@ class cmdstarboard(commands.Cog):
     async def on_raw_reaction_remove(self, payload):
         await self._handle_reaction(payload)
 
-    # ── Commandes ────────────────────────────────────────────────────────────
+    # ── Commands ────────────────────────────────────────────────────────────
 
     @commands.command()
     async def starboard(self, ctx, *, arg: str = None):
-        """Configure le starboard : `#salon`, `emoji <e>`, `seuil <n>`, `bots on|off`, `epingles on|off`."""
+        """Configure the starboard: `#channel`, `emoji <e>`, `threshold <n>`, `bots on|off`, `pinned on|off`."""
         cfg = self.get_starboard_config(ctx.guild.id)
         if not arg:
             if cfg is None:
                 return await ctx.send(
-                    "Aucune configuration starboard pour ce serveur. "
-                    "Utilisez `,starboard #salon` pour en définir un."
+                    "No starboard configuration for this server. "
+                    "Use `,starboard #channel` to set one."
                 )
-            salon = f"<#{cfg['channel_id']}>" if cfg["channel_id"] else "aucun"
+            salon = f"<#{cfg['channel_id']}>" if cfg["channel_id"] else "none"
             return await ctx.send(
                 "Configuration starboard :\n"
-                f"- Salon : {salon}\n"
+                f"- Channel: {salon}\n"
                 f"- Emoji : {cfg['emoji']}\n"
-                f"- Seuil : {cfg['min_stars']}\n"
-                f"- Inclure les messages de bots : {'Oui' if cfg['include_bot_messages'] else 'Non'}\n"
-                f"- Exclure les messages épinglés : {'Oui' if cfg['exclude_pinned'] else 'Non'}"
+                f"- Threshold: {cfg['min_stars']}\n"
+                f"- Include messages from bots: {'Yes' if cfg['include_bot_messages'] else 'No'}\n"
+                f"- Exclude pinned messages: {'Yes' if cfg['exclude_pinned'] else 'No'}"
             )
 
         args = arg.split()
@@ -236,41 +236,41 @@ class cmdstarboard(commands.Cog):
         if ctx.message.channel_mentions:
             channel = ctx.message.channel_mentions[0]
             self.update_starboard_config(ctx.guild.id, channel_id=channel.id)
-            return await ctx.send(f"✅ Salon de starboard défini sur {channel.mention}")
+            return await ctx.send(f"✅ Starboard channel set to {channel.mention}")
 
         if key == "emoji" and len(args) >= 2:
             self.update_starboard_config(ctx.guild.id, emoji=args[1])
-            return await ctx.send(f"✅ Emoji starboard défini sur {args[1]}")
+            return await ctx.send(f"✅ Starboard emoji set to {args[1]}")
 
-        if key == "seuil" and len(args) >= 2:
+        if key in ("threshold", "seuil") and len(args) >= 2:
             try:
                 min_stars = int(args[1])
             except ValueError:
-                return await ctx.send("Le seuil doit être un nombre entier.")
+                return await ctx.send("The threshold must be a whole number.")
             if min_stars < 1:
-                return await ctx.send("Le seuil doit être au moins 1.")
+                return await ctx.send("The threshold must be at least 1.")
             self.update_starboard_config(ctx.guild.id, min_stars=min_stars)
-            return await ctx.send(f"✅ Seuil starboard défini sur {min_stars}")
+            return await ctx.send(f"✅ Starboard threshold set to {min_stars}")
 
-        if key in ("bots", "epingles") and len(args) >= 2:
+        if key in ("bots", "pinned", "epingles") and len(args) >= 2:
             value = parse_on_off(args[1])
             if value is None:
-                return await ctx.send("Valeur attendue : `on` ou `off`.")
+                return await ctx.send("Expected value: `on` or `off`.")
             field = "include_bot_messages" if key == "bots" else "exclude_pinned"
             self.update_starboard_config(ctx.guild.id, **{field: int(value)})
-            label = "Inclusion des messages de bots" if key == "bots" else "Exclusion des messages épinglés"
-            return await ctx.send(f"✅ {label} {'activée' if value else 'désactivée'}")
+            label = "Including messages from bots" if key == "bots" else "Excluding pinned messages"
+            return await ctx.send(f"✅ {label}: {'enabled' if value else 'disabled'}")
 
         await ctx.send(
-            "Usage : `,starboard #salon` · `,starboard emoji ⭐` · `,starboard seuil 5` · "
-            "`,starboard bots on|off` · `,starboard epingles on|off`"
+            "Usage: `,starboard #channel` · `,starboard emoji ⭐` · `,starboard threshold 5` · "
+            "`,starboard bots on|off` · `,starboard pinned on|off`"
         )
 
     @commands.command()
     async def starboardclear(self, ctx):
         self.db.execute("DELETE FROM starboard_entries WHERE guild_id = ?", (ctx.guild.id,))
         self.db.execute("DELETE FROM starboard_config WHERE guild_id = ?", (ctx.guild.id,))
-        await ctx.send("✅ Configuration starboard réinitialisée.")
+        await ctx.send("✅ Starboard configuration reset.")
 
 
 async def setup(bot, db):

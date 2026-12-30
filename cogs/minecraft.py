@@ -1,19 +1,19 @@
-"""Pont Discord <-> Minecraft (intègre NerdMC).
+"""Discord <-> Minecraft bridge (includes NerdMC).
 
-Permet de relayer en temps réel le tchat Minecraft vers un canal Discord et
-inversement. Configuration entièrement par serveur (table minecraft_config).
+Relays the Minecraft chat to a Discord channel in real time, and the other way
+round. Fully configured per server (minecraft_config table).
 
-Deux méthodes d'envoi vers Minecraft :
-  - RCON (recommandé) : fonctionne avec n'importe quel serveur (Vanilla, moddé,
-    Spigot/Paper via plugin, etc.) via le protocole RCON asynchrone intégré.
-  - tmux : envoi via `tmux send-keys` sur la session du serveur (fallback).
-    Exige que le bot tourne sur la machine du serveur Minecraft. En deploiement
-    Docker, tmux n'est pas dans l'image et les sessions de l'hote sont hors de
-    portee : seule la methode RCON fonctionne, d'ou le defaut.
+Two ways to send to Minecraft:
+  - RCON (recommended): works with any server (Vanilla, modded,
+    Spigot/Paper through a plugin, etc.) with the built-in async RCON protocol.
+  - tmux: sends with `tmux send-keys` to the session of the server (fallback).
+    Needs the bot to run on the machine of the Minecraft server. In a Docker
+    deployment, tmux is not in the image and the sessions of the host are out of
+    reach: only the RCON method works, hence the default.
 
-La lecture du tchat Minecraft -> Discord se fait en suivant le fichier
-`latest.log` avec `tail -F` (gère la rotation des logs) via un sous-processus
-asynchrone, un lecteur par serveur, démarré/arrêté par `,mcenable`/`,mcdisable`.
+The Minecraft chat -> Discord direction follows the `latest.log` file with
+`tail -F` (handles log rotation) through an async subprocess, one reader per
+server, started/stopped by `,mcenable`/`,mcdisable`.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from cogs.i18n import t
 from embed_utils import FIELD_LIMIT
 
 # ---------------------------------------------------------------------------
-# RCON (protocole Source / Minecraft)
+# RCON (Source / Minecraft protocol)
 # ---------------------------------------------------------------------------
 
 _RCON_PACKET_TYPE_AUTH = 3
@@ -40,15 +40,15 @@ _RCON_PACKET_TYPE_RESPONSE = 0
 
 
 class RCONError(Exception):
-    """Erreur de connexion / authentification RCON."""
+    """RCON connection / authentication error."""
 
 
 class RCONConnectionLost(RCONError):
-    """Le serveur a ferme la connexion (arret, redemarrage)."""
+    """The server closed the connection (stop, restart)."""
 
 
 class RCONClient:
-    """Client RCON asynchrone minimal (aucune dépendance externe)."""
+    """Minimal async RCON client (no external dependency)."""
 
     def __init__(self, host: str, port: int, password: str, timeout: float = 5.0):
         self.host = host
@@ -66,7 +66,7 @@ class RCONClient:
                 timeout=self.timeout,
             )
         except (OSError, asyncio.TimeoutError) as exc:
-            raise RCONError(f"connexion impossible à {self.host}:{self.port}: {exc}") from exc
+            raise RCONError(f"could not connect to {self.host}:{self.port}: {exc}") from exc
 
         self._request_id += 1
         try:
@@ -82,32 +82,32 @@ class RCONClient:
         # A wrong password is answered with the id -1
         if packet_type != _RCON_PACKET_TYPE_AUTH_RESPONSE or response_id != self._request_id:
             await self.close()
-            raise RCONError("authentification RCON refusée")
+            raise RCONError("RCON authentication refused")
 
     async def _send_packet(self, request_id: int, packet_type: int, payload: str) -> None:
         if self._writer is None:
-            raise RCONError("RCON non connecté")
+            raise RCONError("RCON not connected")
         body = payload.encode("utf-8") + b"\x00\x00"
         packet = struct.pack("<ii", request_id, packet_type) + body
         try:
             self._writer.write(struct.pack("<i", len(packet)) + packet)
             await self._writer.drain()
         except OSError as exc:
-            raise RCONConnectionLost("connexion RCON perdue") from exc
+            raise RCONConnectionLost("RCON connection lost") from exc
 
     async def _read_packet(self) -> tuple[int, int, str]:
         if self._reader is None:
-            raise RCONError("RCON non connecté")
+            raise RCONError("RCON not connected")
         try:
             header = await asyncio.wait_for(self._reader.readexactly(4), timeout=self.timeout)
             length = struct.unpack("<i", header)[0]
             if not 10 <= length <= 65536:
-                raise RCONError("réponse RCON invalide")
+                raise RCONError("invalid RCON response")
             body = await asyncio.wait_for(self._reader.readexactly(length), timeout=self.timeout)
         except asyncio.TimeoutError as exc:
-            raise RCONError("le serveur RCON ne répond pas") from exc
+            raise RCONError("the RCON server does not answer") from exc
         except (OSError, asyncio.IncompleteReadError) as exc:
-            raise RCONConnectionLost("connexion RCON perdue") from exc
+            raise RCONConnectionLost("RCON connection lost") from exc
         request_id, packet_type = struct.unpack("<ii", body[:8])
         payload = body[8:-2].decode("utf-8", errors="replace")
         return request_id, packet_type, payload
@@ -123,7 +123,7 @@ class RCONClient:
                 output = payload
                 break
             if packet_type == _RCON_PACKET_TYPE_AUTH_RESPONSE and request_id == -1:
-                raise RCONError("session RCON fermée par le serveur")
+                raise RCONError("RCON session closed by the server")
         return output
 
     async def close(self) -> None:
@@ -138,16 +138,16 @@ class RCONClient:
 
 
 def sanitize_minecraft_input(text: str) -> str:
-    """Nettoie une entrée Discord avant envoi vers Minecraft.
+    """Clean a Discord input before sending it to Minecraft.
 
-    Retire les retours à la ligne, caractères de contrôle et les mentions
-    Discord qui pourraient casser la commande `say` (injection RCON/console).
+    Removes line breaks, control characters and the Discord mentions that could
+    break the `say` command (RCON/console injection).
     """
-    # Mentions Discord -> pseudo lisible
+    # Discord mentions -> readable name
     text = re.sub(r"<@!?(\d+)>", lambda m: f"@<{m.group(1)}>", text)
     text = re.sub(r"<#(\d+)>", lambda m: f"#<{m.group(1)}>", text)
     text = re.sub(r"<a?:\w+:\d+>", "", text)
-    # Caractères dangereux / contrôle, puis espaces multiples
+    # Dangerous/control characters, then multiple spaces
     text = text.replace("\n", " ").replace("\r", " ").replace("\x00", "")
     text = re.sub(r"\s+", " ", text)
     return text.strip()[:500]
@@ -224,7 +224,7 @@ class cmdminecraft(commands.Cog):
             ),
         )
 
-    # --- envoi vers Minecraft ---
+    # --- sending to Minecraft ---
 
     async def _get_rcon(self, guild_id: int) -> RCONClient:
         cfg = self.get_config(guild_id)
@@ -232,7 +232,7 @@ class cmdminecraft(commands.Cog):
         port = cfg.get("rcon_port") or 25575
         password = cfg.get("rcon_password") or ""
         if not host or not password:
-            raise RCONError("RCON non configuré (host/mot de passe manquants)")
+            raise RCONError("RCON not configured (host/password missing)")
 
         client = self._rcon_clients.get(guild_id)
         if client is not None:
@@ -272,13 +272,13 @@ class cmdminecraft(commands.Cog):
                 raise
 
     async def _send_via_tmux(self, guild_id: int, text: str) -> None:
-        """Envoie via `tmux send-keys`. Exige que le bot tourne sur la machine du
-        serveur Minecraft : en conteneur, tmux est absent et les sessions de
-        l'hote sont inaccessibles — utiliser RCON dans ce cas."""
+        """Send with `tmux send-keys`. Needs the bot to run on the machine of the
+        Minecraft server: in a container, tmux is missing and the sessions of the
+        host cannot be reached, so use RCON in that case."""
         if shutil.which("tmux") is None:
             raise RuntimeError(
-                "tmux est introuvable. Le bot doit tourner sur la machine du serveur "
-                "Minecraft pour cette methode ; en conteneur, passez a RCON "
+                "tmux was not found. The bot must run on the machine of the Minecraft "
+                "server for this method; in a container, switch to RCON "
                 "(,mcconfig method rcon)."
             )
         cfg = self.get_config(guild_id)
@@ -293,10 +293,10 @@ class cmdminecraft(commands.Cog):
         _, stderr = await proc.communicate()
         if proc.returncode != 0:
             detail = (stderr or b"").decode(errors="replace").strip()
-            raise RuntimeError(detail or f"tmux a renvoye le code {proc.returncode}")
+            raise RuntimeError(detail or f"tmux returned code {proc.returncode}")
 
     async def send_to_minecraft(self, guild_id: int, text: str) -> str:
-        """Envoie *text* vers Minecraft, via RCON ou tmux selon la config."""
+        """Send *text* to Minecraft, with RCON or tmux depending on the config."""
         cfg = self.get_config(guild_id)
         method = cfg.get("method") or "rcon"
 
@@ -311,12 +311,12 @@ class cmdminecraft(commands.Cog):
             await self._send_via_tmux(guild_id, text)
             return "tmux"
         except Exception as exc:
-            raise RuntimeError(f"envoi tmux échoué: {exc}") from exc
+            raise RuntimeError(f"tmux send failed: {exc}") from exc
 
-    # --- lecture du log Minecraft ---
+    # --- reading the Minecraft log ---
 
     async def _log_reader(self, guild_id: int) -> None:
-        """Suit latest.log et relaie les messages `<joueur> message` vers Discord."""
+        """Follow latest.log and relay the `<player> message` lines to Discord."""
         cfg = self.get_config(guild_id)
         log_path = cfg.get("log_path")
         channel_id = cfg.get("channel_id")
@@ -354,7 +354,7 @@ class cmdminecraft(commands.Cog):
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
                 except (discord.Forbidden, discord.HTTPException) as exc:
-                    print(f"[minecraft] message non relaye vers Discord : {exc}")
+                    print(f"[minecraft] message not relayed to Discord: {exc}")
         except asyncio.CancelledError:
             pass
         finally:
@@ -382,23 +382,23 @@ class cmdminecraft(commands.Cog):
             self._stop_reader(guild_id)
 
     def _apply_config(self, guild_id: int) -> None:
-        """Relance le lecteur de log avec les reglages actuels."""
+        """Restart the log reader with the current settings."""
         self._stop_reader(guild_id)
         if self.get_config(guild_id).get("enabled"):
             self._start_reader(guild_id)
 
     @commands.Cog.listener()
     async def on_ready(self):
-        """Relance les ponts actives : ils ne survivent pas a un redemarrage du bot."""
+        """Restart the enabled bridges: they do not survive a restart of the bot."""
         for guild in self.bot.guilds:
             if self.get_config(guild.id).get("enabled"):
                 self._start_reader(guild.id)
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def mcenable(self, ctx):
-        """Active le pont Discord <-> Minecraft sur ce serveur."""
+        """Enable the Discord <-> Minecraft bridge on this server."""
         cfg = self.get_config(ctx.guild.id)
         if not cfg.get("log_path"):
             await ctx.send(t(self.db, "minecraft_need_log", ctx.guild.id, ctx.author.id))
@@ -412,14 +412,14 @@ class cmdminecraft(commands.Cog):
 
     @commands.command()
     async def mcdisable(self, ctx):
-        """Désactive le pont Discord <-> Minecraft sur ce serveur."""
+        """Disable the Discord <-> Minecraft bridge on this server."""
         self.save_config(ctx.guild.id, enabled=False)
         self._stop_reader(ctx.guild.id)
         await ctx.send(t(self.db, "minecraft_disabled", ctx.guild.id, ctx.author.id))
 
     @commands.command()
     async def mcconfig(self, ctx, *options: str):
-        """Configure le pont Minecraft (voir `,mcconfig show` pour la syntaxe)."""
+        """Configure the Minecraft bridge (see `,mcconfig show` for the syntax)."""
         # Only the keywords ignore case: paths, passwords and sessions do not
         args = [o.lower() if i == 0 else o for i, o in enumerate(options)]
         if len(args) >= 2 and args[0] in ("method", "sudo"):
@@ -431,12 +431,12 @@ class cmdminecraft(commands.Cog):
                 color=discord.Color.blue(),
             )
             embed.add_field(name="Enabled", value="✅" if cfg.get("enabled") else "❌", inline=True)
-            embed.add_field(name="Méthode", value=cfg.get("method") or "rcon", inline=True)
+            embed.add_field(name="Method", value=cfg.get("method") or "rcon", inline=True)
             embed.add_field(name="Log", value=(cfg.get("log_path") or "—")[:FIELD_LIMIT], inline=False)
             if cfg.get("channel_id"):
-                embed.add_field(name="Canal", value=f"<#{cfg['channel_id']}>", inline=True)
+                embed.add_field(name="Channel", value=f"<#{cfg['channel_id']}>", inline=True)
             else:
-                embed.add_field(name="Canal", value="—", inline=True)
+                embed.add_field(name="Channel", value="—", inline=True)
             embed.add_field(name="Session tmux", value=(cfg.get("tmux_session") or "minecraft")[:FIELD_LIMIT], inline=True)
             if cfg.get("rcon_host"):
                 embed.add_field(
@@ -477,7 +477,7 @@ class cmdminecraft(commands.Cog):
 
     @commands.command()
     async def mcsay(self, ctx, *, message: str):
-        """Envoie un message depuis Discord vers Minecraft (en tant que serveur)."""
+        """Send a message from Discord to Minecraft (as the server)."""
         text = sanitize_minecraft_input(message)
         if not text:
             await ctx.send(t(self.db, "minecraft_empty", ctx.guild.id, ctx.author.id))
@@ -491,7 +491,7 @@ class cmdminecraft(commands.Cog):
 
     @commands.command()
     async def mcstatus(self, ctx):
-        """Affiche l'état du pont Discord <-> Minecraft."""
+        """Show the state of the Discord <-> Minecraft bridge."""
         cfg = self.get_config(ctx.guild.id)
         running = ctx.guild.id in self._log_tasks and not self._log_tasks[ctx.guild.id].done()
         embed = discord.Embed(
@@ -499,11 +499,11 @@ class cmdminecraft(commands.Cog):
             color=discord.Color.blue(),
         )
         embed.add_field(name="Enabled", value="✅" if cfg.get("enabled") else "❌", inline=True)
-        embed.add_field(name="Lecteur log", value="🟢 actif" if running else "⚫ arrêté", inline=True)
-        embed.add_field(name="Canal", value=f"<#{cfg['channel_id']}>" if cfg.get("channel_id") else "—", inline=True)
+        embed.add_field(name="Log reader", value="🟢 running" if running else "⚫ stopped", inline=True)
+        embed.add_field(name="Channel", value=f"<#{cfg['channel_id']}>" if cfg.get("channel_id") else "—", inline=True)
         await ctx.send(embed=embed)
 
-    # --- écouteur Discord -> Minecraft ---
+    # --- Discord -> Minecraft listener ---
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
@@ -524,7 +524,7 @@ class cmdminecraft(commands.Cog):
         try:
             await self.send_to_minecraft(message.guild.id, f"<{username}> {text}")
         except RuntimeError as exc:
-            print(f"[minecraft] échec envoi Discord->MC : {exc}")
+            print(f"[minecraft] Discord->MC send failed: {exc}")
 
 
 def setup(bot, db):

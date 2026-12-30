@@ -1,11 +1,11 @@
-"""Boutique : catalogue, regles d'achat et journal des ventes.
+"""Shop: catalogue, purchase rules and sales log.
 
-Sans discord.py, comme casino_engine : les regles se testent a sec et le
-dashboard s'en sert pour valider un article avant enregistrement.
+Without discord.py, like casino_engine: the rules can be tested on their own
+and the dashboard uses them to validate an item before saving it.
 
-Un article vend une des trois choses que le casino manipule deja — une entree
-de jeu (ticket), un grade (role) ou un objet — de sorte que la boutique se
-branche sur l'inventaire existant au lieu d'introduire un stock parallele.
+An item sells one of the three things the casino already handles (a game entry
+(ticket), a rank (role) or an item), so the shop plugs into the existing
+inventory instead of adding a parallel stock.
 """
 
 from embed_utils import NAME_LIMIT
@@ -16,7 +16,7 @@ UNLIMITED_STOCK = -1
 
 
 class ShopError(Exception):
-    """Refus d'achat, message destine au joueur."""
+    """Purchase refusal, the message is meant for the player."""
 
 
 class ShopEngine:
@@ -46,15 +46,15 @@ class ShopEngine:
         from casino_engine import normalize_slug
         slug = normalize_slug(slug)
         if not slug:
-            raise ShopError("Le nom de l'article ne peut pas etre vide.")
+            raise ShopError("The item name cannot be empty.")
         if kind not in ITEM_KINDS:
-            raise ShopError(f"Type d'article inconnu : {kind}")
+            raise ShopError(f"Unknown item type: {kind}")
         if kind == "role" and not str(value).isdigit():
-            raise ShopError("Un article de type role attend un identifiant de role.")
+            raise ShopError("A role item needs a role id.")
         if not str(value).strip():
-            raise ShopError("Precisez ce que l'article donne.")
+            raise ShopError("Say what the item gives.")
         if price < 0:
-            raise ShopError("Le prix ne peut pas etre negatif.")
+            raise ShopError("The price cannot be negative.")
         self.db.execute(
             "INSERT INTO shop_items (guild_id, slug, display_name, description, kind, "
             "value, price, stock, per_user_limit, required_role_id, category) "
@@ -77,7 +77,7 @@ class ShopEngine:
                    "per_user_limit", "required_role_id", "category", "enabled", "position"}
         unknown = set(fields) - allowed
         if unknown:
-            raise ShopError(f"Champs inconnus : {sorted(unknown)}")
+            raise ShopError(f"Unknown fields: {sorted(unknown)}")
         if not fields:
             return
         if "display_name" in fields:
@@ -94,7 +94,7 @@ class ShopEngine:
         )
         return bool(cur.rowcount)
 
-    # ── Achats ───────────────────────────────────────────────────────────────
+    # ── Purchases ───────────────────────────────────────────────────────────────
 
     def bought_by(self, guild_id: int, user_id: int, slug: str) -> int:
         row = self.db.fetchone(
@@ -106,22 +106,22 @@ class ShopEngine:
 
     def check_purchase(self, item: dict, guild_id: int, user_id: int, quantity: int,
                        *, balance: float, role_ids=None):
-        """Refus d'achat eventuel, sous forme de message. None si l'achat est possible."""
+        """Purchase refusal, if any, as a message. None if the purchase is possible."""
         if quantity < 1:
-            return "La quantite doit etre d'au moins 1."
+            return "The quantity must be at least 1."
         if not item["enabled"]:
-            return f"**{item['display_name']}** n'est pas en vente."
+            return f"**{item['display_name']}** is not for sale."
 
         required = item["required_role_id"]
         if required and int(required) not in set(role_ids or []):
-            return f"**{item['display_name']}** est reserve a un role que vous n'avez pas."
+            return f"**{item['display_name']}** is reserved for a role you do not have."
 
         stock = item["stock"]
         if stock != UNLIMITED_STOCK:
             if stock <= 0:
-                return f"**{item['display_name']}** est en rupture de stock."
+                return f"**{item['display_name']}** is out of stock."
             if quantity > stock:
-                return f"Il ne reste que {stock} exemplaire(s) de **{item['display_name']}**."
+                return f"Only {stock} **{item['display_name']}** left."
 
         limit = item["per_user_limit"]
         if limit:
@@ -129,16 +129,16 @@ class ShopEngine:
             if already + quantity > limit:
                 remaining = max(0, limit - already)
                 if remaining == 0:
-                    return f"Vous avez atteint la limite sur **{item['display_name']}**."
-                return f"Vous ne pouvez en prendre que {remaining} de plus."
+                    return f"You have reached the limit on **{item['display_name']}**."
+                return f"You can only buy {remaining} more."
 
         total = float(item["price"]) * quantity
         if balance < total:
-            return f"Il vous manque de quoi payer **{total:,.0f}**.".replace(",", " ")
+            return f"You do not have enough to pay **{total:,.0f}**.".replace(",", " ")
         return None
 
     def record_purchase(self, guild_id: int, user_id: int, item: dict, quantity: int):
-        """Enregistre la vente et decremente le stock limite."""
+        """Record the sale and decrease the limited stock."""
         total = float(item["price"]) * quantity
         self.db.execute(
             "INSERT INTO shop_purchases (guild_id, user_id, item_slug, quantity, total_price) "
@@ -165,17 +165,17 @@ class ShopEngine:
 
 
 def describe_item(item: dict, currency: str = "", role_names: dict = None) -> str:
-    """Ce que l'article donne, en clair."""
+    """What the item gives, in plain words."""
     role_names = role_names or {}
     kind, value = item["kind"], item["value"]
     if kind == "ticket":
-        return f"🎟️ une entrée pour **{value}**"
+        return f"🎟️ one entry for **{value}**"
     if kind == "role":
         try:
             name = role_names.get(int(value), f"role {value}")
         except (TypeError, ValueError):
             name = f"role {value}"
-        return f"🛡️ le rôle **{name}**"
+        return f"🛡️ the **{name}** role"
     return f"📦 **{value}**"
 
 

@@ -1,4 +1,4 @@
-"""Failures that members saw as « nothing happens »."""
+"""Failures that members saw as "nothing happens"."""
 import os
 import sys
 
@@ -115,7 +115,7 @@ class TestTranslate(unittest.IsolatedAsyncioTestCase):
             return "Hello"
 
         with patch("cogs.translation.translate_text", slow):
-            await cmdtranslation(MagicMock(), _db()).translate(interaction, "en Bonjour")
+            await cmdtranslation(MagicMock(), _db()).translate(interaction, "en Hello")
         interaction.followup.send.assert_awaited_once()
 
 
@@ -222,14 +222,14 @@ class TestSubscribe(unittest.IsolatedAsyncioTestCase):
             await cog.subscribe(ctx)
         sent = [c.args[0] for c in ctx.send.await_args_list]
         self.assertIn("2. B (N/A)", sent)
-        self.assertIn("Prochains épisodes de B:", sent)
+        self.assertIn("Next episodes of B:", sent)
 
     async def test_gives_up_when_nobody_answers(self):
         from cogs.Notifrss import cmdrss
         cog = cmdrss(MagicMock(wait_for=AsyncMock(side_effect=asyncio.TimeoutError())), _db())
         ctx = _ctx()
         await cog.subscribe(ctx)
-        self.assertIn("temps imparti", ctx.send.await_args.args[0])
+        self.assertIn("Time is up", ctx.send.await_args.args[0])
 
 
 if __name__ == "__main__":

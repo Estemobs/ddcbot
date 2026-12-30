@@ -21,13 +21,13 @@ class EconomyPanelView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
             await interaction.response.send_message(
-                "Seul l'auteur de la commande peut modifier ce panneau.",
+                "Only the author of the command can change this panel.",
                 ephemeral=True,
             )
             return False
         if not interaction.user.guild_permissions.manage_guild:
             await interaction.response.send_message(
-                "Permission manquante: Manage Server.",
+                "Missing permission: Manage Server.",
                 ephemeral=True,
             )
             return False
@@ -38,31 +38,31 @@ class EconomyPanelView(discord.ui.View):
         embed = self.cog.build_eco_panel_embed(interaction.guild, cfg)
         await interaction.response.edit_message(embed=embed, view=self)
 
-    @discord.ui.button(label="Toggle transferts", style=discord.ButtonStyle.primary, row=0)
+    @discord.ui.button(label="Toggle transfers", style=discord.ButtonStyle.primary, row=0)
     async def toggle_transfers(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_eco_config(self.guild_id)
         self.cog.update_eco_config(self.guild_id, allow_transfers=not cfg["allow_transfers"])
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Max transfert +500", style=discord.ButtonStyle.secondary, row=0)
+    @discord.ui.button(label="Max transfer +500", style=discord.ButtonStyle.secondary, row=0)
     async def max_plus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_eco_config(self.guild_id)
         self.cog.update_eco_config(self.guild_id, max_transfer=cfg["max_transfer"] + 500)
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Max transfert -500", style=discord.ButtonStyle.secondary, row=0)
+    @discord.ui.button(label="Max transfer -500", style=discord.ButtonStyle.secondary, row=0)
     async def max_minus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_eco_config(self.guild_id)
         self.cog.update_eco_config(self.guild_id, max_transfer=max(1, cfg["max_transfer"] - 500))
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Toggle solde negatif", style=discord.ButtonStyle.primary, row=1)
+    @discord.ui.button(label="Toggle negative balance", style=discord.ButtonStyle.primary, row=1)
     async def toggle_negative(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_eco_config(self.guild_id)
         self.cog.update_eco_config(self.guild_id, allow_negative_balances=not cfg["allow_negative_balances"])
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Canal logs = ici", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Log channel = here", style=discord.ButtonStyle.secondary, row=1)
     async def set_log_here(self, interaction: discord.Interaction, button: discord.ui.Button):
         self.cog.update_eco_config(self.guild_id, log_channel_id=interaction.channel_id)
         await self.refresh(interaction)
@@ -72,13 +72,13 @@ class EconomyPanelView(discord.ui.View):
         self.cog.reset_eco_config(self.guild_id)
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Fermer", style=discord.ButtonStyle.danger, row=2)
+    @discord.ui.button(label="Close", style=discord.ButtonStyle.danger, row=2)
     async def close_panel(self, interaction: discord.Interaction, button: discord.ui.Button):
         for child in self.children:
             child.disabled = True
         cfg = self.cog.get_eco_config(interaction.guild.id)
         embed = self.cog.build_eco_panel_embed(interaction.guild, cfg)
-        embed.set_footer(text="Panneau ferme")
+        embed.set_footer(text="Panel closed")
         await interaction.response.edit_message(embed=embed, view=self)
 
 
@@ -113,7 +113,7 @@ class cmdeco(commands.Cog):
             (user_id, amount),
         )
 
-    # --- config economie par serveur ---
+    # --- economy config per server ---
 
     def get_eco_config(self, guild_id: int) -> dict:
         self.db.execute(
@@ -143,10 +143,10 @@ class cmdeco(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_join(self, member):
-        """Credite le solde de depart configure (0 = desactive).
+        """Credit the configured starting balance (0 = disabled).
 
-        Le credit n'a lieu que si le membre n'a pas deja un compte, pour qu'un
-        depart/retour ne serve pas de distributeur.
+        The credit only happens if the member has no account yet, so that leaving and
+        coming back does not work as a cash machine.
         """
         if member.bot:
             return
@@ -157,9 +157,9 @@ class cmdeco(commands.Cog):
         if self.db.fetchone("SELECT 1 FROM balances WHERE user_id = ?", (member.id,)):
             return
         self.add_balance(member.id, amount)
-        self.db.log_transaction(member.guild.id, member.id, amount, "welcome", "solde de depart")
+        self.db.log_transaction(member.guild.id, member.id, amount, "welcome", "starting balance")
         await self.send_eco_log(
-            member.guild, f"[ECO] solde de depart {amount} credite a {member.mention}"
+            member.guild, f"[ECO] starting balance {amount} credited to {member.mention}"
         )
 
     def update_eco_config(self, guild_id: int, **fields):
@@ -204,18 +204,18 @@ class cmdeco(commands.Cog):
     def build_eco_panel_embed(self, guild: discord.Guild, cfg: dict):
         channel_id = cfg.get("log_channel_id")
         log_channel = guild.get_channel(channel_id) if channel_id else None
-        log_label = f"#{log_channel.name}" if log_channel else "Non defini"
+        log_label = f"#{log_channel.name}" if log_channel else "Not set"
 
         embed = discord.Embed(
-            title="Panneau Economie",
-            description="Configuration globale de l'economie du serveur.",
+            title="Economy panel",
+            description="Global configuration of the server economy.",
             color=discord.Color.gold(),
         )
-        embed.add_field(name="Transferts entre membres", value="Actif" if cfg["allow_transfers"] else "Desactive", inline=True)
-        embed.add_field(name="Max transfert", value=str(cfg["max_transfer"]), inline=True)
-        embed.add_field(name="Solde negatif", value="Autorise" if cfg["allow_negative_balances"] else "Interdit", inline=True)
-        embed.add_field(name="Canal logs", value=log_label, inline=False)
-        embed.set_footer(text=f"Serveur: {guild.name}")
+        embed.add_field(name="Transfers between members", value="Enabled" if cfg["allow_transfers"] else "Disabled", inline=True)
+        embed.add_field(name="Max transfer", value=str(cfg["max_transfer"]), inline=True)
+        embed.add_field(name="Negative balance", value="Allowed" if cfg["allow_negative_balances"] else "Forbidden", inline=True)
+        embed.add_field(name="Log channel", value=log_label, inline=False)
+        embed.set_footer(text=f"Server: {guild.name}")
         return embed
 
     @commands.command()
@@ -230,124 +230,124 @@ class cmdeco(commands.Cog):
         member = ctx.author
         if not self.has_account(member.id):
             self.create_account(member.id, 0)
-            await ctx.send('Votre solde est de **0.00** pièces.')
+            await ctx.send('Your balance is **0.00** coins.')
         else:
-            await ctx.send(f'Votre solde est de **{self.get_balance(member.id):.2f}** pièces.')
+            await ctx.send(f'Your balance is **{self.get_balance(member.id):.2f}** coins.')
 
     @app_commands.command(name="balance")
-    @app_commands.describe(member="Le membre dont afficher le solde (vide = vous)")
+    @app_commands.describe(member="The member whose balance to show (empty = you)")
     async def balance_slash(self, interaction: discord.Interaction, member: discord.Member = None):
-        """Affiche le solde d'un membre."""
+        """Show the balance of a member."""
         member = member or interaction.user
         if not self.has_account(member.id):
-            await interaction.response.send_message(f'{member.mention} a un solde de **0.00** pièces.')
+            await interaction.response.send_message(f'{member.mention} has a balance of **0.00** coins.')
         else:
             await interaction.response.send_message(
-                f'{member.mention} a un solde de **{self.get_balance(member.id):.2f}** pièces.'
+                f'{member.mention} has a balance of **{self.get_balance(member.id):.2f}** coins.'
             )
 
     @commands.command()
     async def balance(self, ctx, member: discord.Member):
         if not self.has_account(member.id):
             self.create_account(member.id, 0)
-            await ctx.send(f'Un compte a été créé pour {member.mention} avec un solde de {self.get_balance(member.id):.2f}.')
+            await ctx.send(f'An account was created for {member.mention} with a balance of {self.get_balance(member.id):.2f}.')
         else:
-            await ctx.send(f'{member.mention} a un solde de {self.get_balance(member.id):.2f}.')
+            await ctx.send(f'{member.mention} has a balance of {self.get_balance(member.id):.2f}.')
 
     @commands.command()
     async def addmoney(self, ctx, member: discord.Member, amount: float):
         if amount <= 0:
-            await ctx.send("Le montant doit etre superieur a 0.")
+            await ctx.send("The amount must be greater than 0.")
             return
         if not self.has_account(member.id):
             self.create_account(member.id, amount)
-            await ctx.send(f'Un compte a été créé pour {member.mention} avec un solde de {amount:.2f}.')
+            await ctx.send(f'An account was created for {member.mention} with a balance of {amount:.2f}.')
         else:
             self.add_balance(member.id, amount)
-            await ctx.send(f'{amount:.2f} a été ajouté au compte de {member.mention}. Nouveau solde : {self.get_balance(member.id):.2f}.')
-        self.db.log_transaction(ctx.guild.id, member.id, amount, "admin_add", f"par {ctx.author.display_name}")
-        await self.send_eco_log(ctx.guild, f"[ECO] +{amount:.2f} pour {member.mention} par {ctx.author.mention}")
+            await ctx.send(f'{amount:.2f} was added to the account of {member.mention}. New balance: {self.get_balance(member.id):.2f}.')
+        self.db.log_transaction(ctx.guild.id, member.id, amount, "admin_add", f"by {ctx.author.display_name}")
+        await self.send_eco_log(ctx.guild, f"[ECO] +{amount:.2f} for {member.mention} by {ctx.author.mention}")
 
     @commands.command()
     async def removemoney(self, ctx, member: discord.Member, amount: float):
         if amount <= 0:
-            await ctx.send("Le montant doit etre superieur a 0.")
+            await ctx.send("The amount must be greater than 0.")
             return
         if not self.has_account(member.id):
-            await ctx.send(f"{member.mention} n'a pas de compte.")
+            await ctx.send(f"{member.mention} has no account.")
             return
         cfg = self.get_eco_config(ctx.guild.id)
         current = self.get_balance(member.id)
         if cfg["allow_negative_balances"] or current >= amount:
             self.add_balance(member.id, -amount)
-            await ctx.send(f'{amount:.2f} a été retiré du compte de {member.mention}. Nouveau solde : {self.get_balance(member.id):.2f}.')
-            self.db.log_transaction(ctx.guild.id, member.id, -amount, "admin_remove", f"par {ctx.author.display_name}")
-            await self.send_eco_log(ctx.guild, f"[ECO] -{amount:.2f} pour {member.mention} par {ctx.author.mention}")
+            await ctx.send(f'{amount:.2f} was removed from the account of {member.mention}. New balance: {self.get_balance(member.id):.2f}.')
+            self.db.log_transaction(ctx.guild.id, member.id, -amount, "admin_remove", f"by {ctx.author.display_name}")
+            await self.send_eco_log(ctx.guild, f"[ECO] -{amount:.2f} for {member.mention} by {ctx.author.mention}")
         else:
-            await ctx.send(f"{member.mention} n'a pas suffisamment de fonds pour retirer {amount:.2f}. Solde actuel : {current:.2f}.")
+            await ctx.send(f"{member.mention} does not have enough funds to remove {amount:.2f}. Current balance: {current:.2f}.")
 
     @commands.command()
     async def pay(self, ctx, member: discord.Member, amount: float):
         cfg = self.get_eco_config(ctx.guild.id)
         if not cfg["allow_transfers"]:
-            await ctx.send("Les transferts entre membres sont desactives sur ce serveur.")
+            await ctx.send("Transfers between members are disabled on this server.")
             return
         if amount <= 0:
-            await ctx.send("Le montant doit etre superieur a 0.")
+            await ctx.send("The amount must be greater than 0.")
             return
         if amount > cfg["max_transfer"]:
-            await ctx.send(f"Montant trop eleve. Maximum autorise: {cfg['max_transfer']}.")
+            await ctx.send(f"Amount too high. Maximum allowed: {cfg['max_transfer']}.")
             return
         if not self.has_account(ctx.author.id):
-            await ctx.send("Vous n'avez pas de compte.")
+            await ctx.send("You have no account.")
             return
         if self.get_balance(ctx.author.id) < amount:
-            await ctx.send("Vous n'avez pas suffisamment d'argent sur votre compte.")
+            await ctx.send("You do not have enough money in your account.")
             return
         self.add_balance(member.id, amount)
         self.add_balance(ctx.author.id, -amount)
         self.db.log_transaction(ctx.guild.id, ctx.author.id, -amount, "transfer", f"vers {member.display_name}")
         self.db.log_transaction(ctx.guild.id, member.id, amount, "transfer", f"de {ctx.author.display_name}")
-        await ctx.send(f"{amount:.2f} a été donné à {member.mention}. Votre nouveau solde est : {self.get_balance(ctx.author.id):.2f}.")
-        await self.send_eco_log(ctx.guild, f"[ECO] transfert {amount:.2f} de {ctx.author.mention} vers {member.mention}")
+        await ctx.send(f"{amount:.2f} was given to {member.mention}. Your new balance is {self.get_balance(ctx.author.id):.2f}.")
+        await self.send_eco_log(ctx.guild, f"[ECO] transfer of {amount:.2f} from {ctx.author.mention} to {member.mention}")
 
     @app_commands.command(name="pay")
-    @app_commands.describe(member="Le membre à qui donner de l'argent", amount="Le montant à transférer")
+    @app_commands.describe(member="The member to give money to", amount="The amount to transfer")
     async def pay_slash(self, interaction: discord.Interaction, member: discord.Member, amount: float):
-        """Donne de l'argent à un membre."""
+        """Give money to a member."""
         cfg = self.get_eco_config(interaction.guild.id)
         if not cfg["allow_transfers"]:
-            await interaction.response.send_message("Les transferts entre membres sont desactives sur ce serveur.")
+            await interaction.response.send_message("Transfers between members are disabled on this server.")
             return
         if amount <= 0:
-            await interaction.response.send_message("Le montant doit etre superieur a 0.")
+            await interaction.response.send_message("The amount must be greater than 0.")
             return
         if amount > cfg["max_transfer"]:
-            await interaction.response.send_message(f"Montant trop eleve. Maximum autorise: {cfg['max_transfer']}.")
+            await interaction.response.send_message(f"Amount too high. Maximum allowed: {cfg['max_transfer']}.")
             return
         if not self.has_account(interaction.user.id):
-            await interaction.response.send_message("Vous n'avez pas de compte.")
+            await interaction.response.send_message("You have no account.")
             return
         if self.get_balance(interaction.user.id) < amount:
-            await interaction.response.send_message("Vous n'avez pas suffisamment d'argent sur votre compte.")
+            await interaction.response.send_message("You do not have enough money in your account.")
             return
         self.add_balance(member.id, amount)
         self.add_balance(interaction.user.id, -amount)
         self.db.log_transaction(interaction.guild.id, interaction.user.id, -amount, "transfer", f"vers {member.display_name}")
         self.db.log_transaction(interaction.guild.id, member.id, amount, "transfer", f"de {interaction.user.display_name}")
         await interaction.response.send_message(
-            f"{amount:.2f} a été donné à {member.mention}. "
-            f"Votre nouveau solde est : {self.get_balance(interaction.user.id):.2f}."
+            f"{amount:.2f} was given to {member.mention}. "
+            f"Your new balance is {self.get_balance(interaction.user.id):.2f}."
         )
         await self.send_eco_log(
             interaction.guild,
-            f"[ECO] transfert {amount:.2f} de {interaction.user.mention} vers {member.mention}",
+            f"[ECO] transfer of {amount:.2f} from {interaction.user.mention} to {member.mention}",
         )
 
     @commands.command()
     async def leaderboard(self, ctx):
         rows = self.db.fetchall("SELECT user_id, amount FROM balances WHERE amount > 0 ORDER BY amount DESC LIMIT 10")
-        embed = discord.Embed(title="Top 10 des utilisateurs les plus riches :", color=0xffd700)
+        embed = discord.Embed(title="Top 10 richest users:", color=0xffd700)
         for i, row in enumerate(rows):
             member = ctx.guild.get_member(row["user_id"])
             if member:
@@ -356,9 +356,9 @@ class cmdeco(commands.Cog):
 
     @app_commands.command(name="leaderboard")
     async def leaderboard_slash(self, interaction: discord.Interaction):
-        """Affiche le Top 10 des plus riches du serveur."""
+        """Show the Top 10 richest members of the server."""
         rows = self.db.fetchall("SELECT user_id, amount FROM balances WHERE amount > 0 ORDER BY amount DESC LIMIT 10")
-        embed = discord.Embed(title="Top 10 des utilisateurs les plus riches :", color=0xffd700)
+        embed = discord.Embed(title="Top 10 richest users:", color=0xffd700)
         for i, row in enumerate(rows):
             member = interaction.guild.get_member(row["user_id"]) if interaction.guild else None
             if member:
@@ -372,28 +372,28 @@ class cmdeco(commands.Cog):
         for row in rows:
             if row["user_id"] not in server_user_ids:
                 self.db.execute("DELETE FROM balances WHERE user_id = ?", (row["user_id"],))
-        await ctx.send("Le leaderboard a été nettoyé.")
+        await ctx.send("The leaderboard was cleaned up.")
 
     @commands.command()
     async def reset_money(self, ctx, member: discord.Member):
         if not self.has_account(member.id):
-            await ctx.send(f"{member.mention} n'a pas de compte.")
+            await ctx.send(f"{member.mention} has no account.")
         else:
             self.set_balance(member.id, 0.0)
-            await ctx.send(f"Le solde de {member.mention} a été réinitialisé.")
+            await ctx.send(f"The balance of {member.mention} was reset.")
 
     @commands.command()
     async def reset_economy(self, ctx):
         self.db.execute("UPDATE balances SET amount = 0.0")
-        await ctx.send("Les comptes de tous les utilisateurs ont été remis à zéro.")
+        await ctx.send("The accounts of all users were reset to zero.")
 
     @commands.command()
     async def transactions(self, ctx, member: discord.Member = None, count: int = 10):
-        """Affiche les dernières transactions du compte (le vôtre ou celui d'un membre si vous êtes admin)."""
+        """Show the latest transactions of the account (yours, or a member's if you are an admin)."""
         if member is None:
             member = ctx.author
         elif not ctx.author.guild_permissions.manage_guild:
-            await ctx.send("Vous ne pouvez consulter que vos propres transactions.")
+            await ctx.send("You can only view your own transactions.")
             return
         count = max(1, min(count, 50))
         rows = self.db.fetchall(
@@ -402,20 +402,20 @@ class cmdeco(commands.Cog):
             (ctx.guild.id, member.id, count),
         )
         if not rows:
-            await ctx.send(f"Aucune transaction enregistrée pour {member.mention}.")
+            await ctx.send(f"No transaction recorded for {member.mention}.")
             return
         embed = discord.Embed(
-            title=f"Transactions de {member.display_name}",
+            title=f"Transactions of {member.display_name}",
             color=discord.Color.gold(),
         )
         kind_labels = {
-            "transfer": "Transfert",
-            "admin_add": "Ajout admin",
-            "admin_remove": "Retrait admin",
-            "work": "Travail",
-            "income": "Revenus",
-            "game": "Jeu",
-            "quest": "Quête",
+            "transfer": "Transfer",
+            "admin_add": "Admin credit",
+            "admin_remove": "Admin debit",
+            "work": "Work",
+            "income": "Income",
+            "game": "Game",
+            "quest": "Quest",
         }
         for row in rows:
             sign = "+" if row["amount"] >= 0 else "-"

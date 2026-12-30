@@ -1,6 +1,6 @@
--- 1) Activite des membres : compteurs necessaires aux succes.
--- Rien n'existait : `levels` ne stocke que l'XP, sans nombre de messages ni
--- temps en vocal, et n'est meme pas scope par serveur.
+-- 1) Member activity: counters needed by the achievements.
+-- Nothing existed: `levels` only stores the XP, without the number of messages
+-- or the time in voice channels, and is not even scoped per server.
 CREATE TABLE IF NOT EXISTS member_activity (
     guild_id INTEGER NOT NULL,
     user_id INTEGER NOT NULL,
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS member_activity (
     PRIMARY KEY (guild_id, user_id)
 );
 
--- 2) Succes : "atteindre N sur un compteur -> recompense", evalue par joueur.
+-- 2) Achievements: "reach N on a counter -> reward", evaluated per player.
 CREATE TABLE IF NOT EXISTS achievements (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id INTEGER NOT NULL,
@@ -43,9 +43,9 @@ CREATE TABLE IF NOT EXISTS achievement_config (
     enabled INTEGER NOT NULL DEFAULT 1
 );
 
--- 3) Automatisations : evenement -> condition -> actions.
--- Les actions sont une liste JSON parce que leur forme depend du type ; le
--- reste est normalise pour rester filtrable en SQL.
+-- 3) Automations: event -> condition -> actions.
+-- The actions are a JSON list because their shape depends on the type; the rest
+-- is normalised so that it can be filtered in SQL.
 CREATE TABLE IF NOT EXISTS automations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id INTEGER NOT NULL,
@@ -62,8 +62,8 @@ CREATE TABLE IF NOT EXISTS automations (
     UNIQUE (guild_id, name)
 );
 
--- 4) Salon d'accueil : un embed enregistre, maintenu en tete d'un salon, sous
--- lequel les nouveaux membres sont salues.
+-- 4) Welcome channel: a saved embed, kept at the top of a channel, under which
+-- the new members are greeted.
 CREATE TABLE IF NOT EXISTS welcome_panel (
     guild_id INTEGER PRIMARY KEY,
     channel_id INTEGER,

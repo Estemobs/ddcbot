@@ -14,12 +14,12 @@ COGS_DIR = Path(__file__).resolve().parent.parent / "cogs"
 
 
 class TestSinglePermissionMechanism(unittest.TestCase):
-    """admin.py + le gate global sont l'unique autorite sur les commandes admin.
+    """admin.py and the global gate are the only authority on admin commands.
 
-    Un `@commands.has_permissions(manage_guild=True)` en plus du gate est au
-    mieux redondant (le gate accorde deja manage_guild), au pire il annule la
-    delegation par role du panneau de permissions : un role autorise via
-    ,permpanel passe le gate mais echoue sur le decorateur.
+    A `@commands.has_permissions(manage_guild=True)` on top of the gate is at
+    best redundant (the gate already grants manage_guild), at worst it cancels
+    the per-role delegation of the permissions panel: a role allowed through
+    ,permpanel passes the gate but fails on the decorator.
     """
 
     def test_no_redundant_manage_guild_decorator(self):
@@ -39,7 +39,7 @@ class TestSinglePermissionMechanism(unittest.TestCase):
         self.assertEqual(unknown, set())
 
     def test_config_commands_are_gated(self):
-        """Toute commande qui ecrit de la config serveur doit etre dans ADMIN_COMMANDS."""
+        """Every command that writes server configuration must be in ADMIN_COMMANDS."""
         for name in ["setlog", "unsetlog", "twitchconfig", "cmdadd", "cmdedit",
                      "cmdrm", "starboardclear", "addtag", "removetag", "tagedit",
                      "tagrename"]:
@@ -48,7 +48,7 @@ class TestSinglePermissionMechanism(unittest.TestCase):
 
 
 class TestSchemaComesFromMigrations(unittest.TestCase):
-    """Le schema vit dans data/migrations/, pas dans les cogs."""
+    """The schema lives in data/migrations/, not in the cogs."""
 
     def test_no_cog_creates_tables(self):
         offenders = []
@@ -65,13 +65,13 @@ class TestSchemaComesFromMigrations(unittest.TestCase):
             row["name"]
             for row in db.fetchall("SELECT name FROM sqlite_master WHERE type='table'")
         } - {"schema_migrations", "sqlite_sequence"}
-        self.assertEqual(real - set(EXPECTED_TABLES), set(), "tables non surveillees")
-        self.assertEqual(set(EXPECTED_TABLES) - real, set(), "tables attendues inexistantes")
+        self.assertEqual(real - set(EXPECTED_TABLES), set(), "unmonitored tables")
+        self.assertEqual(set(EXPECTED_TABLES) - real, set(), "expected tables that do not exist")
 
 
 class TestMainIsImportable(unittest.TestCase):
     def test_main_has_entrypoint_guard(self):
-        """Importer main.py ne doit pas demarrer le bot."""
+        """Importing main.py must not start the bot."""
         source = (Path(__file__).resolve().parent.parent / "main.py").read_text()
         self.assertIn('if __name__ == "__main__":', source)
         self.assertNotRegex(source, r"^asyncio\.run\(main\(\)\)", )

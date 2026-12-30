@@ -42,7 +42,7 @@
 </div>
 {% endif %}
 
-<!-- ─────────── Jeux ─────────── -->
+<!-- ─────────── Games ─────────── -->
 <div class="card">
   <div class="card-header">
     <h3><svg class="i"><use href="#i-dice"/></svg> {{ t('casino.new_game') }}</h3>
@@ -63,7 +63,7 @@
       </div>
       <div class="form-group">
         <label>{{ t('casino.category') }}</label>
-        <input type="text" name="category" value="box" placeholder="box / machine / loto">
+        <input type="text" name="category" value="box" placeholder="box / machine / lotto">
       </div>
       <div class="form-group">
         <label>{{ t('casino.price') }}</label>
@@ -126,7 +126,7 @@
 </div>
 
 {% for game in games %}
-<div class="card" id="jeu-{{ game.id }}">
+<div class="card" id="game-{{ game.id }}">
   <div class="card-header">
     <h3>
       {{ game.display_name }}
@@ -268,7 +268,7 @@
     </div>
     <div class="form-group" style="margin:0;flex:1">
       <label>{{ t('casino.lot_value') }}</label>
-      <input type="text" name="reward_value" required placeholder="450 / ID de rôle / slug">
+      <input type="text" name="reward_value" required placeholder="450 / role ID / slug">
     </div>
     {% if game.kind == 'dice_sum' %}
     <div class="form-group" style="margin:0">
@@ -301,8 +301,8 @@
 </div>
 {% endfor %}
 
-<!-- ─────────── Quêtes ─────────── -->
-<div class="card" id="quetes">
+<!-- ─────────── Quests ─────────── -->
+<div class="card" id="quests">
   <div class="card-header">
     <h3>📜 {{ t('casino.quests') }}</h3>
     <span class="tag tag-hint">{{ t('casino.quests_hint') }}</span>
@@ -336,7 +336,7 @@
     <div class="form-grid">
       <div class="form-group">
         <label>{{ t('casino.name') }}</label>
-        <input type="text" name="name" required placeholder="Ouvreur de boxs">
+        <input type="text" name="name" required placeholder="Box opener">
       </div>
       <div class="form-group">
         <label>{{ t('casino.target') }}</label>
@@ -349,7 +349,7 @@
       </div>
       <div class="form-group">
         <label>{{ t('casino.target_value') }}</label>
-        <input type="text" name="target_value" placeholder="box / machine / slug / ID de rôle">
+        <input type="text" name="target_value" placeholder="box / machine / slug / role ID">
       </div>
       <div class="form-group">
         <label>{{ t('casino.goal') }}</label>
@@ -366,7 +366,7 @@
       </div>
       <div class="form-group">
         <label>{{ t('casino.lot_value') }}</label>
-        <input type="text" name="reward_value" required placeholder="2000 / ID de rôle">
+        <input type="text" name="reward_value" required placeholder="2000 / role ID">
       </div>
       <div class="form-group">
         <label>{{ t('casino.repeatable') }}</label>
@@ -456,13 +456,13 @@
 </div>
 
 <script>
-  // Les champs "dés" ne concernent que les jeux de dés.
+  // The "dice" fields only apply to dice games.
   function toggleKind(select) {
     var block = select.closest('form').querySelector('.kind-dice');
     if (block) block.hidden = (select.value === 'weighted');
   }
 
-  // Aperçu du défilement, avec les réglages en cours de saisie.
+  // Preview of the spinning reels, with the settings being typed.
   (function () {
     var reel = document.getElementById('reel');
     var caption = document.getElementById('reel-caption');

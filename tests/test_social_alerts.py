@@ -16,7 +16,7 @@ from shop_engine import ShopEngine
 GUILD = 111
 
 OFFLINE = {"slug": "xqc", "livestream": None}
-LIVE = {"slug": "xqc", "livestream": {"id": 7, "is_live": True, "session_title": "Salut"}}
+LIVE = {"slug": "xqc", "livestream": {"id": 7, "is_live": True, "session_title": "Hello"}}
 
 
 class _Response:
@@ -75,7 +75,7 @@ class TestIdsAfterAnUpdate(unittest.TestCase):
 
     def check(self, create):
         first = create("un")
-        self.assertNotEqual(create("deux"), first)
+        self.assertNotEqual(create("two"), first)
         self.assertEqual(create("un"), first)
 
     def test_all(self):

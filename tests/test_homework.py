@@ -60,7 +60,7 @@ class TestCommand(unittest.IsolatedAsyncioTestCase):
         with patch.object(ai_assistant.requests, "get") as get:
             await cog.homework(ctx)
         get.assert_not_called()
-        self.assertIn("pièce jointe", ctx.send.await_args.args[0])
+        self.assertIn("attachment", ctx.send.await_args.args[0])
 
 
 if __name__ == "__main__":

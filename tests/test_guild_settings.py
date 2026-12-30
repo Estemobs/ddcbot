@@ -40,5 +40,5 @@ class TestGuildSettings(unittest.TestCase):
             guild.member_count = 50
             guild.name = "TestServer"
         member = FakeMember()
-        result = self.cog._render("Bienvenue {user} sur {server} ! ({count})", member)
-        self.assertEqual(result, "Bienvenue @TestUser sur TestServer ! (50)")
+        result = self.cog._render("Welcome {user} to {server} ! ({count})", member)
+        self.assertEqual(result, "Welcome @TestUser to TestServer ! (50)")

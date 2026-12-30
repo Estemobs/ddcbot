@@ -1,65 +1,65 @@
-# Plugins DDCBot
+# DDCBot plugins
 
-Les plugins sont des extensions chargees au demarrage en plus des cogs du
+Plugins are extensions loaded at startup in addition to the cogs of the
 bot.
 
 ## Structure
 
-Un plugin est un dossier dans `plugins/` contenant au minimum un module
-`plugin.py` :
+A plugin is a folder in `plugins/` that contains at least a `plugin.py`
+module:
 
 ```
 plugins/
-  mon_plugin/
-    plugin.py        # obligatoire
-    manifest.json    # optionnel (name, version, description)
+  my_plugin/
+    plugin.py        # required
+    manifest.json    # optional (name, version, description)
     ...
 ```
 
-`plugin.py` doit exposer :
+`plugin.py` must expose:
 
-- `setup(bot, db)` — obligatoire. Enregistre les cogs : `bot.add_cog(...)`
-  (peut etre asynchrone).
-- `teardown(bot, db)` — optionnel. Cleanup (les cogs ajoutes par le plugin
-  sont retires automatiquement).
+- `setup(bot, db)` — required. Registers the cogs: `bot.add_cog(...)`
+  (can be asynchronous).
+- `teardown(bot, db)` — optional. Cleanup (the cogs added by the plugin
+  are removed automatically).
 
-Exemple minimal :
+Minimal example:
 
 ```python
 from discord.ext import commands
 
 
-class MonCog(commands.Cog):
+class MyCog(commands.Cog):
     @commands.command()
     async def ping(self, ctx):
         await ctx.send("pong!")
 
 
 def setup(bot, db):
-    bot.add_cog(MonCog(bot, db))
+    bot.add_cog(MyCog(bot, db))
 ```
 
-`manifest.json` (optionnel) :
+`manifest.json` (optional):
 
 ```json
 {
-  "name": "mon_plugin",
+  "name": "my_plugin",
   "version": "1.0.0",
-  "description": "Description courte"
+  "description": "Short description"
 }
 ```
 
-## Gestion
+## Management
 
-- `,plugins list` — liste les plugins et leur statut (admin).
-- `,plugins enable <nom>` — active et charge un plugin (admin).
-- `,plugins disable <nom>` — desactive et decharge un plugin (admin).
-- `,plugins reload [nom]` — recharge tous les plugins ou un seul (admin).
+- `,plugins list` — lists the plugins and their status (admin).
+- `,plugins enable <name>` — enables and loads a plugin (admin).
+- `,plugins disable <name>` — disables and unloads a plugin (admin).
+- `,plugins reload [name]` — reloads all the plugins or a single one (admin).
 
-L'etat (actif/inactif) est persiste dans la table `plugins`. Un plugin non
-reference est active par defaut au demarrage.
+The state (enabled/disabled) is kept in the `plugins` table. A plugin that is
+not listed there is enabled by default at startup.
 
-Note : si un plugin ajoute des commandes Discord, elles se retrouveront
-dans le registre du bot ; commandez-les via `,plugins` / `,selftest`,
-mais `EXPECTED_COMMANDS` (selftest) ne les attend pas et ne signalera pas
-d'erreur pour des commandes supplementaires.
+Note: if a plugin adds Discord commands, they end up in the registry of the
+bot; manage them with `,plugins` / `,selftest`, but `EXPECTED_COMMANDS`
+(selftest) does not expect them and will not report an error for additional
+commands.

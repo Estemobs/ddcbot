@@ -6,7 +6,8 @@ import discord
 from discord.ext import commands
 
 EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
-POLL_TITLE = "📊 Sondage"
+POLL_TITLE = "📊 Poll"
+OLD_POLL_TITLE = "📊 Sondage"  # polls posted before the translation can still be running
 POLL_DURATION = 86400  # 24 h, counted from created_at so that it survives a restart
 
 
@@ -59,16 +60,16 @@ class cmdpoll(commands.Cog):
     async def _latest_poll_id(self, ctx):
         """Message id of the most recent poll of the channel, if any."""
         async for message in ctx.channel.history(limit=50):
-            if message.embeds and message.embeds[0].title == POLL_TITLE:
+            if message.embeds and message.embeds[0].title in (POLL_TITLE, OLD_POLL_TITLE):
                 if self.get_poll(ctx.guild.id, message.id):
                     return message.id
         return None
 
-    # --- Commandes ---
+    # --- Commands ---
 
     @commands.command()
     async def poll(self, ctx, *, poll_data: str = None):
-        """Créer un sondage.
+        """Create a poll.
         Usage: ,poll \"Question\" option1 | option2 | option3
         """
         if poll_data is None:
@@ -80,7 +81,7 @@ class cmdpoll(commands.Cog):
         match = re.match(r'^"(.+)"\s+(.+)$', poll_data)
         if not match:
             return await ctx.send(
-                "Format invalide. Utilisez: `,poll \"Question\" option1 | option2 | option3`"
+                "Invalid format. Use: `,poll \"Question\" option1 | option2 | option3`"
             )
 
         question = match.group(1)
@@ -88,10 +89,10 @@ class cmdpoll(commands.Cog):
         options = [opt.strip() for opt in options_str.split("|") if opt.strip()]
 
         if len(options) < 2:
-            return await ctx.send("Un sondage doit avoir au moins 2 options.")
+            return await ctx.send("A poll must have at least 2 options.")
 
         if len(options) > 10:
-            return await ctx.send("Un sondage ne peut pas avoir plus de 10 options.")
+            return await ctx.send("A poll cannot have more than 10 options.")
 
         embed = discord.Embed(
             title=POLL_TITLE,
@@ -99,7 +100,7 @@ class cmdpoll(commands.Cog):
             color=discord.Color.blurple(),
             timestamp=ctx.message.created_at,
         )
-        embed.set_footer(text=f"Sondage créé par {ctx.author.display_name}")
+        embed.set_footer(text=f"Poll created by {ctx.author.display_name}")
         message = await ctx.send(embed=embed)
         self.create_poll(ctx.guild.id, message.id, question, options)
         for emoji in EMOJIS[:len(options)]:
@@ -107,19 +108,19 @@ class cmdpoll(commands.Cog):
 
     @commands.command()
     async def pollresults(self, ctx, message_id: int = None):
-        """Voir les résultats d'un sondage."""
+        """Show the results of a poll."""
         if message_id is None:
             message_id = await self._latest_poll_id(ctx)
             if message_id is None:
-                return await ctx.send("Aucun sondage trouvé dans ce canal. Utilisez `,pollresults <message_id>`.")
+                return await ctx.send("No poll found in this channel. Use `,pollresults <message_id>`.")
 
         poll = self.get_poll(ctx.guild.id, message_id)
         if poll is None:
-            return await ctx.send("Sondage introuvable.")
+            return await ctx.send("Poll not found.")
         try:
             message = await ctx.fetch_message(message_id)
         except discord.HTTPException:
-            return await ctx.send("Message du sondage introuvable : lancez la commande dans le salon du sondage.")
+            return await ctx.send("Poll message not found: run the command in the channel of the poll.")
 
         # The bot's own reaction, there to be clicked, is not a vote
         counts = {str(r.emoji): r.count - (1 if r.me else 0) for r in message.reactions}
@@ -127,7 +128,7 @@ class cmdpoll(commands.Cog):
         total = sum(votes)
         lines = [result_line(option, count, total) for option, count in zip(poll["options"], votes)]
         embed = discord.Embed(
-            title=f"{POLL_TITLE} - {'Terminé' if poll['ended'] else 'En cours'}",
+            title=f"{POLL_TITLE} - {'Ended' if poll['ended'] else 'Running'}",
             description=poll["question"][:2000] + "\n\n" + "\n".join(lines),
             color=discord.Color.gold() if poll["ended"] else discord.Color.blurple(),
         )
@@ -136,14 +137,14 @@ class cmdpoll(commands.Cog):
 
     @commands.command()
     async def pollclose(self, ctx, message_id: int = None):
-        """Clôturer un sondage prématurément."""
+        """Close a poll early."""
         if message_id is None:
             message_id = await self._latest_poll_id(ctx)
         if message_id is None:
             return await ctx.send("Usage: `,pollclose <message_id>`")
         if not self.end_poll(ctx.guild.id, message_id):
-            return await ctx.send("Sondage introuvable ou déjà terminé.")
-        await ctx.send(f"✅ Sondage {message_id} clôturé.")
+            return await ctx.send("Poll not found or already ended.")
+        await ctx.send(f"✅ Poll {message_id} closed.")
 
 
 def setup(bot, db):
