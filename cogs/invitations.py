@@ -119,6 +119,14 @@ class cmdinvitations(commands.Cog):
             total += amount
         return total
 
+    def remember_member(self, guild_id: int, user_id: int) -> bool:
+        """Note la venue d'un membre ; True si c'est la premiere."""
+        cur = self.db.execute(
+            "INSERT OR IGNORE INTO known_members (guild_id, user_id) VALUES (?, ?)",
+            (guild_id, user_id),
+        )
+        return bool(cur.rowcount)
+
     # --- événements ---
 
     @commands.Cog.listener()
@@ -134,6 +142,7 @@ class cmdinvitations(commands.Cog):
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
         guild = member.guild
+        first_time = self.remember_member(guild.id, member.id)
         cached = self._invite_cache.get(guild.id)
         try:
             invites = await guild.invites()
@@ -143,12 +152,19 @@ class cmdinvitations(commands.Cog):
         self._invite_cache[guild.id] = current
         if cached is None:  # server joined since the start: nothing to compare with yet
             return
+        if not first_time:  # leaving and joining again must not pay the inviter twice
+            return
         for invite in invites:
             if invite.uses > cached.get(invite.code, 0):
                 if invite.inviter is not None and not invite.inviter.bot:
                     self.add_invite(guild.id, invite.inviter.id)
                     await self._reward_inviter(guild, invite.inviter)
                 return
+
+    @commands.Cog.listener()
+    async def on_member_remove(self, member: discord.Member):
+        # Covers members who were there before the bot kept track
+        self.remember_member(member.guild.id, member.id)
 
     async def _reward_inviter(self, guild, inviter):
         stats = self.get_stats(guild.id, inviter.id)

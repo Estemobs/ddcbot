@@ -69,12 +69,34 @@ class TestInvitationsEvents(unittest.TestCase):
         guild.id = 1
         guild.invites = AsyncMock(return_value=[invite])
 
-        member = MagicMock()
+        member = MagicMock(id=500)
         member.guild = guild
 
         self.cog._invite_cache[1] = {"abc": 1}
         asyncio.run(self.cog.on_member_join(member))
         self.assertEqual(self.cog.get_stats(1, 100)["invited"], 1)
+
+    def _join(self, member_id, uses):
+        inviter = MagicMock(id=100, bot=False)
+        invite = MagicMock(code="abc", uses=uses, inviter=inviter)
+        guild = MagicMock(id=1, invites=AsyncMock(return_value=[invite]), system_channel=None)
+        member = MagicMock(id=member_id, guild=guild)
+        asyncio.run(self.cog.on_member_join(member))
+        return member
+
+    def test_joining_again_does_not_count(self):
+        self.cog._invite_cache[1] = {"abc": 0}
+        self._join(500, 1)
+        self._join(500, 2)
+        self.assertEqual(self.cog.get_stats(1, 100)["invited"], 1)
+        self._join(501, 3)
+        self.assertEqual(self.cog.get_stats(1, 100)["invited"], 2)
+
+    def test_member_from_before_the_tracking_does_not_count(self):
+        self.cog._invite_cache[1] = {"abc": 0}
+        asyncio.run(self.cog.on_member_remove(MagicMock(id=500, guild=MagicMock(id=1))))
+        self._join(500, 1)
+        self.assertEqual(self.cog.get_stats(1, 100)["invited"], 0)
 
     def test_on_member_join_ignores_bot_inviter(self):
         inviter = MagicMock()
@@ -89,7 +111,7 @@ class TestInvitationsEvents(unittest.TestCase):
         guild.id = 1
         guild.invites = AsyncMock(return_value=[invite])
 
-        member = MagicMock()
+        member = MagicMock(id=500)
         member.guild = guild
 
         self.cog._invite_cache[1] = {"abc": 1}
@@ -97,7 +119,7 @@ class TestInvitationsEvents(unittest.TestCase):
         self.assertEqual(self.cog.get_stats(1, 100)["invited"], 0)
 
     def test_on_member_join_without_cache(self):
-        member = MagicMock()
+        member = MagicMock(id=500)
         member.guild = MagicMock(id=1, invites=AsyncMock(return_value=[]))
         self.cog._invite_cache = {}
         asyncio.run(self.cog.on_member_join(member))
