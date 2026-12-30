@@ -142,6 +142,20 @@ class TestOpeningSucceeds(unittest.TestCase):
         self.assertIsNotNone(channel)
         self.assertEqual(self.cog.get_open_count(GUILD, MEMBER), 1)
 
+    def test_closing_only_deletes_a_ticket_channel(self):
+        """Any member could delete a channel merely named ticket-something."""
+        cog = _cog()
+        cog.create_ticket_record(GUILD, MEMBER, 900)
+        for channel_id, deleted in ((901, False), (900, True)):
+            with self.subTest(channel=channel_id):
+                ctx = MagicMock(send=AsyncMock())
+                ctx.guild.id = GUILD
+                ctx.channel.id, ctx.channel.guild.id = channel_id, GUILD
+                ctx.channel.name = "ticket-info"
+                ctx.channel.delete = AsyncMock()
+                asyncio.run(cog.closeticket(ctx))
+                self.assertEqual(ctx.channel.delete.await_count, int(deleted))
+
     def test_ticket_numbers_increment(self):
         guild = _guild(category=MagicMock())
         asyncio.run(self.cog.open_ticket(guild, self.member))

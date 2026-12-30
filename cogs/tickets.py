@@ -136,6 +136,13 @@ class cmdtickets(commands.Cog):
             (time.time(), channel_id),
         )
 
+    def is_ticket(self, channel_id: int) -> bool:
+        """Was this channel created for a ticket? Its name proves nothing: closing deletes it.
+
+        Closed tickets count too, so that closing can be retried when the deletion failed.
+        """
+        return self.db.fetchone("SELECT 1 FROM tickets WHERE channel_id = ?", (channel_id,)) is not None
+
     def get_ticket_number(self, guild_id: int) -> int:
         row = self.db.fetchone("SELECT counter FROM ticket_counter WHERE guild_id = ?", (guild_id,))
         return row["counter"] if row else 0
@@ -319,7 +326,7 @@ class cmdtickets(commands.Cog):
     @commands.command()
     async def closeticket(self, ctx, *, reason: str = "Aucune raison"):
         """Ferme le ticket courant (utilisable dans le salon ticket)."""
-        if not ctx.channel.name.startswith("ticket-"):
+        if not self.is_ticket(ctx.channel.id):
             await ctx.send("❌ Cette commande n'est utiliseable que dans un salon ticket.")
             return
 
