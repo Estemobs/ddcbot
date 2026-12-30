@@ -23,6 +23,7 @@ from discord.ext import commands
 
 import achievements_engine as engine
 from achievements_engine import METRICS, progress
+from embed_utils import FIELD_LIMIT, NAME_LIMIT
 from settings_fields import Field, FieldError, apply_field, describe_fields
 from mentions import asked_by
 
@@ -98,9 +99,10 @@ class cmdachievements(commands.Cog):
                            reward_kind: str = "none", reward_value: str = "",
                            description: str = "", icon: str = "🏅") -> int:
         if metric not in METRICS:
-            raise engine.AutomationError(f"Compteur inconnu : {metric}")
+            raise engine.AutomationError(f"Compteur inconnu : {metric[:NAME_LIMIT]}")
         if reward_kind not in engine.REWARD_KINDS:
-            raise engine.AutomationError(f"Recompense inconnue : {reward_kind}")
+            raise engine.AutomationError(f"Recompense inconnue : {reward_kind[:NAME_LIMIT]}")
+        name = name[:NAME_LIMIT]
         self.db.execute(
             "INSERT INTO achievements (guild_id, name, description, icon, metric, goal, "
             "reward_kind, reward_value) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
@@ -118,7 +120,7 @@ class cmdachievements(commands.Cog):
     def delete_achievement(self, guild_id: int, name: str) -> bool:
         row = self.db.fetchone(
             "SELECT id FROM achievements WHERE guild_id = ? AND LOWER(name) = LOWER(?)",
-            (guild_id, name),
+            (guild_id, name[:NAME_LIMIT]),
         )
         if row is None:
             return False
@@ -462,7 +464,7 @@ class cmdachievements(commands.Cog):
         except engine.AutomationError as exc:
             await ctx.send(f"❌ {exc}\nCompteurs : " + ", ".join(f"`{m}`" for m in METRICS))
             return
-        await ctx.send(f"✅ Succès **{name}** enregistré.")
+        await ctx.send(f"✅ Succès **{name[:NAME_LIMIT]}** enregistré.")
 
     @commands.command()
     async def achievementdel(self, ctx, *, name: str):
@@ -607,7 +609,7 @@ class cmdachievements(commands.Cog):
         embed.add_field(name="Salon", value=channel.mention if channel else "Non defini",
                         inline=True)
         embed.add_field(name="Embed affiche", value=cfg["embed_name"] or "Aucun", inline=True)
-        embed.add_field(name="Message d'accueil", value=cfg["greet_template"], inline=False)
+        embed.add_field(name="Message d'accueil", value=cfg["greet_template"][:FIELD_LIMIT], inline=False)
         embed.set_footer(text="Modifier : ,welcomepanel <champ> <valeur>")
         embed.add_field(name="Champs", value=describe_fields(WELCOME_PANEL_FIELDS),
                         inline=False)

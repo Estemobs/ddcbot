@@ -21,6 +21,8 @@ import json
 import random
 import time
 
+from embed_utils import NAME_LIMIT
+
 # Types de recompense qu'un lot ou une quete peut donner.
 REWARD_KINDS = ("money", "role", "ticket", "item", "nothing")
 GAME_KINDS = ("weighted", "dice_sum", "dice_guess")
@@ -150,7 +152,7 @@ class CasinoEngine:
             "cooldown_seconds=excluded.cooldown_seconds, "
             "description=excluded.description, config_json=excluded.config_json, "
             "access_json=excluded.access_json",
-            (guild_id, slug, display_name or slug, kind, category, price,
+            (guild_id, slug, (display_name or slug)[:NAME_LIMIT], kind, category[:NAME_LIMIT], price,
              cooldown_seconds, description, json.dumps(config or {}),
              json.dumps(normalize_access(access))),
         )
@@ -169,6 +171,9 @@ class CasinoEngine:
         unknown = set(fields) - allowed
         if unknown:
             raise CasinoError(f"Champs inconnus : {sorted(unknown)}")
+        for key in ("display_name", "category"):
+            if key in fields:
+                fields[key] = (fields[key] or "")[:NAME_LIMIT]
         sets = ", ".join(f"{k} = ?" for k in fields)
         self.db.execute(
             f"UPDATE casino_games SET {sets} WHERE id = ?",
@@ -425,6 +430,7 @@ class CasinoEngine:
             raise CasinoError(f"Cible de quete inconnue : {target_kind}")
         if goal < 1:
             raise CasinoError("L'objectif doit valoir au moins 1.")
+        name = name[:NAME_LIMIT]
         self.db.execute(
             "INSERT INTO casino_quests (guild_id, name, description, target_kind, "
             "target_value, goal, reward_kind, reward_value, repeatable) "
@@ -701,7 +707,7 @@ def normalize_slug(name: str) -> str:
     slug = "".join(c for c in slug if c.isalnum() or c == "-")
     while "--" in slug:
         slug = slug.replace("--", "-")
-    return slug.strip("-")
+    return slug.strip("-")[:NAME_LIMIT].rstrip("-")
 
 
 def dice_sum_distribution(dice: int, faces: int) -> dict:

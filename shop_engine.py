@@ -8,6 +8,8 @@ de jeu (ticket), un grade (role) ou un objet — de sorte que la boutique se
 branche sur l'inventaire existant au lieu d'introduire un stock parallele.
 """
 
+from embed_utils import NAME_LIMIT
+
 ITEM_KINDS = ("ticket", "role", "item")
 
 UNLIMITED_STOCK = -1
@@ -62,7 +64,7 @@ class ShopEngine:
             "price=excluded.price, stock=excluded.stock, "
             "per_user_limit=excluded.per_user_limit, "
             "required_role_id=excluded.required_role_id, category=excluded.category",
-            (guild_id, slug, display_name or slug, description, kind, str(value),
+            (guild_id, slug, (display_name or slug)[:NAME_LIMIT], description, kind, str(value),
              price, stock, max(0, per_user_limit), required_role_id, category),
         )
         # lastrowid is another row's id when the conflict clause updated a row
@@ -78,6 +80,8 @@ class ShopEngine:
             raise ShopError(f"Champs inconnus : {sorted(unknown)}")
         if not fields:
             return
+        if "display_name" in fields:
+            fields["display_name"] = fields["display_name"][:NAME_LIMIT]
         sets = ", ".join(f"{k} = ?" for k in fields)
         self.db.execute(
             f"UPDATE shop_items SET {sets} WHERE id = ?", list(fields.values()) + [item_id]

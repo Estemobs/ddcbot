@@ -1,6 +1,7 @@
 """Mise en forme des embeds, sans dependance a discord.py."""
 
 FIELD_LIMIT = 1024  # Discord refuses the whole message beyond this
+NAME_LIMIT = 100  # names given by users: an embed title or field name holds 256 with the text around
 
 
 def chunk_lines(lines, limit: int = FIELD_LIMIT) -> list:

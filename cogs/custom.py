@@ -144,7 +144,7 @@ class cmdcustom(commands.Cog):
             resp = cmd["response"]
             if len(resp) > 100:
                 resp = resp[:97] + "..."
-            lines.append(f"**{cmd['name']}** : {resp}")
+            lines.append(f"**{cmd['name'][:80]}** : {resp}")
 
         await ctx.send(
             "Commandes personnalisées :\n" + "\n".join(lines[:10])

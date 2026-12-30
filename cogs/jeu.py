@@ -15,7 +15,7 @@ from casino_engine import (
     ACCESS_KINDS, CasinoEngine, CasinoError, Reward, describe_access,
     format_duration, normalize_access, normalize_slug,
 )
-from embed_utils import add_list
+from embed_utils import NAME_LIMIT, add_list
 from settings_fields import Field, FieldError, apply_field, describe_fields
 
 # Reglages d'un jeu, modifiables un par un depuis Discord. Memes champs et
@@ -597,7 +597,7 @@ class cmdjeu(commands.Cog):
             if not games:
                 await ctx.send("Aucun jeu n'est configuré. Consultez `,games`.")
                 return
-            await ctx.send("Quel jeu ? " + ", ".join(g["slug"] for g in games))
+            await ctx.send(("Quel jeu ? " + ", ".join(g["slug"] for g in games))[:2000])
             answer = await self._ask(ctx, timeout=30.0)
             if answer is None:
                 return
@@ -872,12 +872,12 @@ class cmdjeu(commands.Cog):
         except CasinoError as exc:
             await ctx.send(f"❌ {exc}")
             return
-        await ctx.send(f"✅ Quête **{name}** enregistrée.")
+        await ctx.send(f"✅ Quête **{name[:NAME_LIMIT]}** enregistrée.")
 
     @commands.command()
     async def questdel(self, ctx, *, name: str):
         for quest in self.engine.list_quests(ctx.guild.id, include_disabled=True):
-            if quest["name"].lower() == name.lower():
+            if quest["name"].lower() == name[:NAME_LIMIT].lower():
                 self.engine.delete_quest(quest["id"])
                 await ctx.send(f"✅ Quête **{quest['name']}** supprimée.")
                 return

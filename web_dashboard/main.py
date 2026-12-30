@@ -25,6 +25,7 @@ import sys as _sys
 _sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from data.db import Database
 from cog_defaults import DEFAULT_TICKET_CONFIG, DEFAULT_WEBHOOK_EVENTS, STATS_KINDS
+from embed_utils import NAME_LIMIT
 from casino_engine import CasinoEngine, CasinoError
 from shop_engine import ShopEngine, ShopError, describe_item
 from web_dashboard.i18n import tr, resolve_lang, get_text
@@ -1706,7 +1707,7 @@ async def achievements_add(
             "ON CONFLICT(guild_id, name) DO UPDATE SET description=excluded.description, "
             "icon=excluded.icon, metric=excluded.metric, goal=excluded.goal, "
             "reward_kind=excluded.reward_kind, reward_value=excluded.reward_value",
-            (guild_id, name.strip(), description, icon or "🏅", metric, max(1, goal),
+            (guild_id, name.strip()[:NAME_LIMIT], description, icon or "🏅", metric, max(1, goal),
              reward_kind, reward_value),
         )
     return RedirectResponse(f"/guild/{guild_id}/achievements", status_code=303)

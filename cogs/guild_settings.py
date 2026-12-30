@@ -2,6 +2,7 @@ import discord
 from discord.ext import commands
 
 from cogs.i18n import t
+from embed_utils import FIELD_LIMIT
 from mentions import asked_by
 
 
@@ -97,8 +98,8 @@ class cmdguildsettings(commands.Cog):
             channel_label = f"<#{channel_id}>" if channel_id else t(self.db, "xp_config_none", ctx.guild.id, ctx.author.id)
             embed.add_field(
                 name=f"{t(self.db, label_key, ctx.guild.id, ctx.author.id)} : {'✅' if enabled else '❌'}",
-                value=f"{t(self.db, 'welcome_config_channel', ctx.guild.id, ctx.author.id)} : {channel_label}\n"
-                      f"{t(self.db, 'welcome_config_message', ctx.guild.id, ctx.author.id)} : {message}",
+                value=(f"{t(self.db, 'welcome_config_channel', ctx.guild.id, ctx.author.id)} : {channel_label}\n"
+                       f"{t(self.db, 'welcome_config_message', ctx.guild.id, ctx.author.id)} : {message}")[:FIELD_LIMIT],
                 inline=False,
             )
         await ctx.send(embed=embed)
