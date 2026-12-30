@@ -182,7 +182,7 @@ class TestInvitations(unittest.IsolatedAsyncioTestCase):
         guild = MagicMock(id=GUILD, system_channel=None)
         for uses in (1, 2):
             guild.invites = AsyncMock(return_value=[MagicMock(code="a", uses=uses, inviter=inviter)])
-            await cog.on_member_join(MagicMock(guild=guild))
+            await cog.on_member_join(MagicMock(id=uses, guild=guild))
         self.assertEqual(cog.get_stats(GUILD, 7)["invited"], 1)
 
 
