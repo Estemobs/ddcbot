@@ -19,6 +19,7 @@ import re
 import discord
 from discord.ext import commands
 
+from embed_utils import FIELD_LIMIT
 from mentions import asked_by
 
 DEFAULT_MESSAGE = "Joyeux anniversaire {user} ! 🎂"
@@ -322,7 +323,7 @@ class cmdbirthdays(commands.Cog):
             embed.add_field(name="Role du jour", value=role.mention if role else "Aucun",
                             inline=True)
             embed.add_field(name="Heure d'annonce", value=f"{cfg['announce_hour']}h", inline=True)
-            embed.add_field(name="Message", value=cfg["message"], inline=False)
+            embed.add_field(name="Message", value=cfg["message"][:FIELD_LIMIT], inline=False)
             embed.set_footer(text="Variables : {user} {name} {age} {server}")
             await ctx.send(embed=embed)
             return

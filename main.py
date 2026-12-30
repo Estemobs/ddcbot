@@ -7,6 +7,7 @@ import traceback
 from discord.ext import commands
 from data.db import Database
 from admin import ADMIN_COMMANDS
+from command_errors import failure_answer
 from cogs.Notifrss import cmdrss
 from cogs.utility import cmdutility
 from cogs.moderation import cmdmoderation
@@ -241,7 +242,7 @@ async def on_command_error(ctx, error):
     elif isinstance(original, commands.CommandOnCooldown):
         await ctx.send(f"⏳ Commande en cooldown. Reessaie dans {original.retry_after:.1f}s.")
     else:
-        await ctx.send("❌ Une erreur inattendue est survenue. L'incident a ete journalise.")
+        await ctx.send(failure_answer(original, discord.HTTPException))
 
 def load_token():
     env_token = os.environ.get("DDC_TOKEN")

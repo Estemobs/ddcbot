@@ -17,6 +17,8 @@ Commandes :
 import discord
 from discord.ext import commands
 
+from embed_utils import FIELD_LIMIT
+
 DEFAULT_TEMPLATE = "Salon de {user}"
 
 
@@ -156,7 +158,7 @@ class cmdtempvoice(commands.Cog):
             embed.add_field(name="Salon hub", value=hub.name if hub else "Non defini", inline=True)
             embed.add_field(name="Categorie",
                             value=category.name if category else "Celle du hub", inline=True)
-            embed.add_field(name="Modele de nom", value=cfg["name_template"], inline=False)
+            embed.add_field(name="Modele de nom", value=cfg["name_template"][:FIELD_LIMIT], inline=False)
             embed.add_field(name="Limite",
                             value=str(cfg["user_limit"]) if cfg["user_limit"] else "Illimitee",
                             inline=True)

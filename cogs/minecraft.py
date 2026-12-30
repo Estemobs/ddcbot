@@ -27,6 +27,7 @@ import discord
 from discord.ext import commands
 
 from cogs.i18n import t
+from embed_utils import FIELD_LIMIT
 
 # ---------------------------------------------------------------------------
 # RCON (protocole Source / Minecraft)
@@ -431,16 +432,16 @@ class cmdminecraft(commands.Cog):
             )
             embed.add_field(name="Enabled", value="✅" if cfg.get("enabled") else "❌", inline=True)
             embed.add_field(name="Méthode", value=cfg.get("method") or "rcon", inline=True)
-            embed.add_field(name="Log", value=cfg.get("log_path") or "—", inline=False)
+            embed.add_field(name="Log", value=(cfg.get("log_path") or "—")[:FIELD_LIMIT], inline=False)
             if cfg.get("channel_id"):
                 embed.add_field(name="Canal", value=f"<#{cfg['channel_id']}>", inline=True)
             else:
                 embed.add_field(name="Canal", value="—", inline=True)
-            embed.add_field(name="Session tmux", value=cfg.get("tmux_session") or "minecraft", inline=True)
+            embed.add_field(name="Session tmux", value=(cfg.get("tmux_session") or "minecraft")[:FIELD_LIMIT], inline=True)
             if cfg.get("rcon_host"):
                 embed.add_field(
                     name="RCON",
-                    value=f"{cfg['rcon_host']}:{cfg.get('rcon_port')}",
+                    value=f"{cfg['rcon_host'][:FIELD_LIMIT - 10]}:{cfg.get('rcon_port')}",
                     inline=True,
                 )
             else:
