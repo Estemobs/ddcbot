@@ -226,6 +226,7 @@ EXPECTED_TABLES = [
     "guild_lang",
     "minecraft_config",
     "invites",
+    "known_members",
     "steam_config",
     "ai_moderation_config",
     "ai_moderation_ignored_roles",
