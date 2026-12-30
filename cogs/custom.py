@@ -4,6 +4,8 @@ import re
 import discord
 from discord.ext import commands
 
+from mentions import asked_by
+
 
 def split_definition(text: str):
     """(name, answer) around the first `=` or `->`, None without separator.
@@ -70,6 +72,9 @@ class cmdcustom(commands.Cog):
         if response is None:
             return False
 
+        # Read before {server} is replaced
+        mentions = asked_by(response)
+
         # Send the response
         # Check if the response contains placeholders
         if "{user}" in response:
@@ -91,7 +96,7 @@ class cmdcustom(commands.Cog):
             except (json.JSONDecodeError, Exception):
                 pass
 
-        await message.channel.send(response)
+        await message.channel.send(response, allowed_mentions=mentions)
         return True
 
     # --- Commandes ---

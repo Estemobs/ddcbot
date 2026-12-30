@@ -24,6 +24,7 @@ from discord.ext import commands
 import achievements_engine as engine
 from achievements_engine import METRICS, progress
 from settings_fields import Field, FieldError, apply_field, describe_fields
+from mentions import asked_by
 
 ACHIEVEMENT_CONFIG_FIELDS = {
     "salon": Field("id", "Salon où annoncer les succès débloqués"),
@@ -234,7 +235,7 @@ class cmdachievements(commands.Cog):
                 if kind == "send_message":
                     target = guild.get_channel(int(action["target"])) if action["target"] else channel
                     if target is not None:
-                        await target.send(text)
+                        await target.send(text, allowed_mentions=asked_by(action["value"]))
                 elif kind == "send_dm" and member is not None:
                     await member.send(text)
                 elif kind in ("add_role", "remove_role") and member is not None:
@@ -334,7 +335,7 @@ class cmdachievements(commands.Cog):
             "count": member.guild.member_count or "",
         })
         try:
-            await channel.send(text)
+            await channel.send(text, allowed_mentions=asked_by(cfg["greet_template"]))
         except (discord.Forbidden, discord.HTTPException):
             pass
 

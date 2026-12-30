@@ -46,11 +46,13 @@ from cogs.embeds import cmdembeds
 from cogs.achievements import cmdachievements
 from cogs.boutique import cmdboutique
 import plugin_loader
+from mentions import MEMBERS_ONLY
 
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
-bot = commands.Bot(command_prefix=",", intents=intents, help_command=None)
+bot = commands.Bot(command_prefix=",", intents=intents, help_command=None,
+                   allowed_mentions=MEMBERS_ONLY)
 db = Database()
 
 

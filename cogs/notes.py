@@ -3,6 +3,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from mentions import asked_by
+
 
 class cmdnotes(commands.Cog):
     """Gestion de notes/tags textuels par serveur.
@@ -133,7 +135,7 @@ class cmdnotes(commands.Cog):
         """Affiche le contenu d'une note avec un titre donne."""
         content = self.get_note(self._gid(ctx), title)
         if content is not None:
-            await ctx.send(content)
+            await ctx.send(content, allowed_mentions=asked_by(content))
         else:
             await ctx.send(f"❌ Aucune note trouvée avec le titre '{title}'.")
 
@@ -143,7 +145,7 @@ class cmdnotes(commands.Cog):
         """Affiche le contenu d'une note."""
         content = self.get_note(self._gid(interaction), title)
         if content is not None:
-            await interaction.response.send_message(content)
+            await interaction.response.send_message(content, allowed_mentions=asked_by(content))
         else:
             await interaction.response.send_message(f"❌ Aucune note trouvée avec le titre '{title}'.")
 

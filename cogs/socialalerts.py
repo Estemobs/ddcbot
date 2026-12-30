@@ -22,6 +22,7 @@ from discord.ext import commands
 
 import social_feeds
 from social_feeds import KINDS, feed_url, parse_feed, parse_kick, new_items
+from mentions import asked_by
 
 CHECK_INTERVAL_SECONDS = 900  # Reddit limite fortement : 15 min est un bon compromis
 MAX_FAILURES = 20             # au-dela, la source est desactivee automatiquement
@@ -180,7 +181,8 @@ class cmdsocialalerts(commands.Cog):
             return False
         content = feed["mention"] or None
         try:
-            await channel.send(content=content, embed=self.build_embed(feed, item))
+            await channel.send(content=content, embed=self.build_embed(feed, item),
+                               allowed_mentions=asked_by(content))
         except (discord.Forbidden, discord.HTTPException):
             return False
         return True

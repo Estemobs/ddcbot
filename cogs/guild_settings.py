@@ -2,6 +2,7 @@ import discord
 from discord.ext import commands
 
 from cogs.i18n import t
+from mentions import asked_by
 
 
 class cmdguildsettings(commands.Cog):
@@ -114,7 +115,8 @@ class cmdguildsettings(commands.Cog):
         channel = member.guild.get_channel(settings["welcome_channel_id"])
         if channel:
             try:
-                await channel.send(self._render(settings["welcome_message"], member))
+                await channel.send(self._render(settings["welcome_message"], member),
+                                   allowed_mentions=asked_by(settings["welcome_message"]))
             except (discord.Forbidden, discord.HTTPException):
                 pass
 
@@ -128,7 +130,8 @@ class cmdguildsettings(commands.Cog):
         channel = member.guild.get_channel(settings["leave_channel_id"])
         if channel:
             try:
-                await channel.send(self._render(settings["leave_message"], member))
+                await channel.send(self._render(settings["leave_message"], member),
+                                   allowed_mentions=asked_by(settings["leave_message"]))
             except (discord.Forbidden, discord.HTTPException):
                 pass
 
