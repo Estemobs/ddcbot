@@ -13,10 +13,29 @@ Commandes :
 
 from __future__ import annotations
 
+import time
+from datetime import datetime, timedelta, timezone
+
 import discord
 from discord.ext import commands
 
 from cogs.i18n import t
+
+
+# Discord may announce a used-up invite just before the arrival it let in
+USED_UP_WINDOW = 10  # seconds
+
+
+def _has_one_use_left(invite) -> bool:
+    return invite.max_uses == (invite.uses or 0) + 1
+
+
+def _has_expired(invite) -> bool:
+    expires_at = invite.expires_at
+    # Invites received through an event only carry their duration
+    if expires_at is None and invite.max_age and invite.created_at:
+        expires_at = invite.created_at + timedelta(seconds=invite.max_age)
+    return expires_at is not None and expires_at <= datetime.now(timezone.utc)
 
 
 class cmdinvitations(commands.Cog):
@@ -26,6 +45,11 @@ class cmdinvitations(commands.Cog):
         self.bot = bot
         self.db = db
         self._invite_cache: dict[int, dict[str, int]] = {}
+        # Invites with one use left: Discord deletes them once used, so the
+        # inviter must be known beforehand. guild -> code -> invite
+        self._last_use: dict[int, dict[str, discord.Invite]] = {}
+        # Those deleted lately. guild -> code -> (invite, time)
+        self._used_up: dict[int, dict[str, tuple[discord.Invite, float]]] = {}
 
     # --- accès données ---
 
@@ -127,15 +151,41 @@ class cmdinvitations(commands.Cog):
         )
         return bool(cur.rowcount)
 
+    def _remember_invites(self, guild_id: int, invites) -> None:
+        self._invite_cache[guild_id] = {invite.code: invite.uses for invite in invites}
+        self._last_use[guild_id] = {
+            invite.code: invite for invite in invites if _has_one_use_left(invite)
+        }
+
+    def _note_used_up(self, guild_id: int, current_codes) -> None:
+        """Move the last-use invites missing from the server to the used-up ones."""
+        now = time.monotonic()
+        used_up = self._used_up.setdefault(guild_id, {})
+        for code, invite in self._last_use.get(guild_id, {}).items():
+            if code not in current_codes and not _has_expired(invite):
+                used_up[code] = (invite, now)
+        for code, (_, when) in list(used_up.items()):
+            if now - when > USED_UP_WINDOW:
+                del used_up[code]
+
+    def _take_used_up_invite(self, guild_id: int):
+        """Invite that vanished with its last use, or None when it is not certain.
+
+        Known limit: an invite revoked by hand looks the same if someone arrives
+        within the window by a route without a counter (vanity URL, discovery).
+        """
+        used_up = self._used_up.get(guild_id, {})
+        if len(used_up) != 1:
+            return None
+        return used_up.popitem()[1][0]
+
     # --- événements ---
 
     @commands.Cog.listener()
     async def on_ready(self):
         for guild in self.bot.guilds:
             try:
-                self._invite_cache[guild.id] = {
-                    invite.code: invite.uses for invite in await guild.invites()
-                }
+                self._remember_invites(guild.id, await guild.invites())
             except (discord.Forbidden, discord.HTTPException):
                 pass
 
@@ -148,18 +198,18 @@ class cmdinvitations(commands.Cog):
             invites = await guild.invites()
         except (discord.Forbidden, discord.HTTPException):
             return
-        current = {invite.code: invite.uses for invite in invites}
-        self._invite_cache[guild.id] = current
+        self._note_used_up(guild.id, {invite.code for invite in invites})
+        self._remember_invites(guild.id, invites)
+        used = next((i for i in invites if i.uses > (cached or {}).get(i.code, 0)), None)
+        if used is None:
+            used = self._take_used_up_invite(guild.id)
         if cached is None:  # server joined since the start: nothing to compare with yet
             return
         if not first_time:  # leaving and joining again must not pay the inviter twice
             return
-        for invite in invites:
-            if invite.uses > cached.get(invite.code, 0):
-                if invite.inviter is not None and not invite.inviter.bot:
-                    self.add_invite(guild.id, invite.inviter.id)
-                    await self._reward_inviter(guild, invite.inviter)
-                return
+        if used is not None and used.inviter is not None and not used.inviter.bot:
+            self.add_invite(guild.id, used.inviter.id)
+            await self._reward_inviter(guild, used.inviter)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
@@ -215,11 +265,18 @@ class cmdinvitations(commands.Cog):
         if invite.guild:
             cache = self._invite_cache.setdefault(invite.guild.id, {})
             cache[invite.code] = invite.uses
+            if _has_one_use_left(invite):
+                self._last_use.setdefault(invite.guild.id, {})[invite.code] = invite
 
     @commands.Cog.listener()
     async def on_invite_delete(self, invite: discord.Invite):
         if invite.guild:
             self._invite_cache.get(invite.guild.id, {}).pop(invite.code, None)
+            known = self._last_use.get(invite.guild.id, {}).pop(invite.code, None)
+            if known is not None and not _has_expired(known):
+                self._used_up.setdefault(invite.guild.id, {})[invite.code] = (
+                    known, time.monotonic()
+                )
 
     # --- commandes ---
 

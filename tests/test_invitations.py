@@ -1,6 +1,7 @@
 import asyncio
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from data.db import Database
 from cogs.invitations import cmdinvitations
@@ -97,6 +98,66 @@ class TestInvitationsEvents(unittest.TestCase):
         asyncio.run(self.cog.on_member_remove(MagicMock(id=500, guild=MagicMock(id=1))))
         self._join(500, 1)
         self.assertEqual(self.cog.get_stats(1, 100)["invited"], 0)
+
+    def _single_use(self, code="once", inviter_id=100, **fields):
+        invite = MagicMock(
+            code=code, uses=0, max_uses=1, inviter=MagicMock(id=inviter_id, bot=False),
+            guild=MagicMock(id=1), **{"expires_at": None, "max_age": 0, **fields},
+        )
+        asyncio.run(self.cog.on_invite_create(invite))
+        return invite
+
+    def _join_without_invites(self, member_id):
+        guild = MagicMock(id=1, invites=AsyncMock(return_value=[]), system_channel=None)
+        asyncio.run(self.cog.on_member_join(MagicMock(id=member_id, guild=guild)))
+
+    def test_single_use_invite_counts_when_the_arrival_comes_first(self):
+        invite = self._single_use()
+        self._join_without_invites(500)
+        asyncio.run(self.cog.on_invite_delete(invite))
+        self._join_without_invites(501)  # must not be credited to the same invite
+        self.assertEqual(self.cog.get_stats(1, 100)["invited"], 1)
+
+    def test_single_use_invite_counts_when_the_deletion_comes_first(self):
+        asyncio.run(self.cog.on_invite_delete(self._single_use()))
+        self._join_without_invites(500)
+        self._join_without_invites(501)
+        self.assertEqual(self.cog.get_stats(1, 100)["invited"], 1)
+
+    def test_simultaneous_arrival_by_another_invite_keeps_the_single_use_one(self):
+        self.cog._invite_cache[1] = {"abc": 0}
+        self._single_use("once", 200)
+        self._join(500, 1)  # by "abc", while "once" has just been used by 501
+        self._join(501, 1)
+        self.assertEqual(self.cog.get_stats(1, 100)["invited"], 1)
+        self.assertEqual(self.cog.get_stats(1, 200)["invited"], 1)
+
+    def test_invite_deleted_long_before_the_arrival_does_not_count(self):
+        with patch("cogs.invitations.time.monotonic", return_value=100.0):
+            asyncio.run(self.cog.on_invite_delete(self._single_use()))
+        with patch("cogs.invitations.time.monotonic", return_value=200.0):
+            self._join_without_invites(500)
+        self.assertEqual(self.cog.get_stats(1, 100)["invited"], 0)
+
+    def test_expired_or_ambiguous_invites_do_not_count(self):
+        past = datetime(2020, 1, 1, tzinfo=timezone.utc)
+        self._single_use(expires_at=past)
+        self._join_without_invites(500)
+        self._single_use(created_at=past, max_age=3600)
+        self._join_without_invites(502)
+        self._single_use("one", 100)
+        self._single_use("two", 200)
+        self._join_without_invites(501)
+        self.assertEqual(self.cog.top_inviters(1), [])
+
+    def test_last_use_of_a_limited_invite_counts(self):
+        invite = MagicMock(code="abc", uses=1, max_uses=2, expires_at=None, max_age=0,
+                           inviter=MagicMock(id=100, bot=False))
+        guild = MagicMock(id=1, invites=AsyncMock(return_value=[invite]))
+        self.cog.bot.guilds = [guild]
+        asyncio.run(self.cog.on_ready())
+        self._join_without_invites(500)
+        self.assertEqual(self.cog.get_stats(1, 100)["invited"], 1)
 
     def test_on_member_join_ignores_bot_inviter(self):
         inviter = MagicMock()
