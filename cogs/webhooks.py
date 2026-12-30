@@ -26,6 +26,14 @@ DEFAULT_WEBHOOK_EVENTS = {
 }
 
 
+MAX_QUOTE = 1000  # an embed field holds 1024 characters
+
+
+def quote(text: str) -> str:
+    text = text or "(sans texte)"
+    return text if len(text) <= MAX_QUOTE else text[:MAX_QUOTE] + "…"
+
+
 class cmdwebhooks(commands.Cog):
     def __init__(self, bot, db):
         self.bot = bot
@@ -120,6 +128,79 @@ class cmdwebhooks(commands.Cog):
                 color=discord.Color.green(),
             )
             await self.send_webhook(guild.id, embed)
+
+    async def _notify(self, guild_id: int, event: str, title: str, description: str, color, **fields):
+        """Envoie l'evenement s'il est active ; `fields` : champs ajoutes a l'embed."""
+        if not self.get_config(guild_id)["events"].get(event):
+            return
+        embed = discord.Embed(title=title, description=description, color=color)
+        for name, value in fields.items():
+            embed.add_field(name=name, value=value, inline=False)
+        await self.send_webhook(guild_id, embed)
+
+    @commands.Cog.listener()
+    async def on_member_warn(self, member: discord.Member, moderator, reason: str):
+        """Emis par `,warn`."""
+        await self._notify(
+            member.guild.id, "member_warn", "Membre averti",
+            f"**{member}** a ete averti par **{moderator}**.", discord.Color.orange(),
+            Raison=quote(reason),
+        )
+
+    @commands.Cog.listener()
+    async def on_audit_log_entry_create(self, entry):
+        """Expulsions, par le bot ou a la main (demande la permission « Voir les logs du serveur »)."""
+        if entry.action != discord.AuditLogAction.kick:
+            return
+        # Already gone from the server: discord.py may only know the id
+        target = entry.target
+        name = f"**{target}**" if getattr(target, "name", None) else f"<@{target.id}> ({target.id})"
+        await self._notify(
+            entry.guild.id, "member_kick", "Membre expulse",
+            f"{name} a ete expulse par **{entry.user}**.", discord.Color.red(),
+            Raison=quote(entry.reason or "Aucune raison fournie"),
+        )
+
+    @commands.Cog.listener()
+    async def on_message_delete(self, message: discord.Message):
+        if message.guild is None or message.author.bot:
+            return
+        await self._notify(
+            message.guild.id, "message_delete", "Message supprime",
+            f"Message de **{message.author}** dans {message.channel.mention}.", discord.Color.red(),
+            Contenu=quote(message.content),
+        )
+
+    @commands.Cog.listener()
+    async def on_message_edit(self, before: discord.Message, after: discord.Message):
+        # Discord also reports an edit when it adds a link preview
+        if after.guild is None or after.author.bot or before.content == after.content:
+            return
+        await self._notify(
+            after.guild.id, "message_edit", "Message modifie",
+            f"Message de **{after.author}** dans {after.channel.mention}.", discord.Color.blue(),
+            Avant=quote(before.content), Apres=quote(after.content),
+        )
+
+    @commands.Cog.listener()
+    async def on_guild_channel_create(self, channel):
+        await self._notify(channel.guild.id, "channel_create", "Salon cree",
+                           f"**{channel.name}**", discord.Color.green())
+
+    @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel):
+        await self._notify(channel.guild.id, "channel_delete", "Salon supprime",
+                           f"**{channel.name}**", discord.Color.red())
+
+    @commands.Cog.listener()
+    async def on_guild_role_create(self, role: discord.Role):
+        await self._notify(role.guild.id, "role_create", "Role cree",
+                           f"**{role.name}**", discord.Color.green())
+
+    @commands.Cog.listener()
+    async def on_guild_role_delete(self, role: discord.Role):
+        await self._notify(role.guild.id, "role_delete", "Role supprime",
+                           f"**{role.name}**", discord.Color.red())
 
     @commands.command()
     async def webhookset(self, ctx, url: str = None):

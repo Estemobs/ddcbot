@@ -534,6 +534,9 @@ class cmdmoderation(commands.Cog):
             if log_channel:
                 await log_channel.send(embed=mod_embed)
 
+        # Heard by cogs/webhooks.py: Discord has no event for a warning
+        self.bot.dispatch("member_warn", member, ctx.author, final_reason)
+
         if (
             actions_cfg["auto_timeout_enabled"]
             and warn_count >= actions_cfg["auto_timeout_after_warns"]
