@@ -5,6 +5,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from command_errors import RETRY_WINDOW_SECONDS, is_outage
+
 
 class cmdutility(commands.Cog):
     def __init__(self, bot, db):
@@ -61,22 +63,38 @@ class cmdutility(commands.Cog):
     async def _fire_due_reminders(self):
         now = time.time()
         for reminder in self.list_due_reminders(now):
+            # Deleted first, so that a reminder can never be sent in a loop
             self.delete_reminder(reminder["id"])
-            message = reminder["message"]
-            if reminder["guild_id"] and reminder["channel_id"]:
-                guild = self.bot.get_guild(reminder["guild_id"])
-                channel = guild.get_channel(reminder["channel_id"]) if guild else None
-                if channel:
-                    try:
-                        await channel.send(f"<@{reminder['user_id']}> ⏰ **Rappel:** {message}")
-                        continue
-                    except (discord.Forbidden, discord.HTTPException):
-                        pass
             try:
-                user = self.bot.get_user(reminder["user_id"]) or await self.bot.fetch_user(reminder["user_id"])
-                await user.send(f"⏰ **Rappel:** {message}")
-            except (discord.Forbidden, discord.HTTPException):
-                pass
+                await self._send_reminder(reminder)
+            except Exception as exc:
+                if is_outage(exc) and now - reminder["remind_at"] < RETRY_WINDOW_SECONDS:
+                    self._restore_reminder(reminder)
+                else:
+                    print(f"[DEBUG] Rappel {reminder['id']} non envoyé: {exc}")
+
+    def _restore_reminder(self, reminder):
+        columns = ("id", "user_id", "guild_id", "channel_id", "message", "remind_at")
+        self.db.execute(
+            "INSERT INTO reminders (id, user_id, guild_id, channel_id, message, remind_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            tuple(reminder[column] for column in columns),
+        )
+
+    async def _send_reminder(self, reminder):
+        message = reminder["message"]
+        if reminder["guild_id"] and reminder["channel_id"]:
+            guild = self.bot.get_guild(reminder["guild_id"])
+            channel = guild.get_channel(reminder["channel_id"]) if guild else None
+            if channel:
+                try:
+                    await channel.send(f"<@{reminder['user_id']}> ⏰ **Rappel:** {message}")
+                    return
+                except (discord.Forbidden, discord.HTTPException) as exc:
+                    if is_outage(exc):
+                        raise
+        user = self.bot.get_user(reminder["user_id"]) or await self.bot.fetch_user(reminder["user_id"])
+        await user.send(f"⏰ **Rappel:** {message}")
 
     @commands.command()
     async def rmd(self, ctx, duree: str, *, message: str):

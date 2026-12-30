@@ -5,6 +5,8 @@ import time
 import discord
 from discord.ext import commands
 
+from command_errors import RETRY_WINDOW_SECONDS, is_outage
+
 
 GIVEAWAY_EMOJI = "🎉"
 END_CHECK_INTERVAL = 30
@@ -15,6 +17,7 @@ class cmdanim(commands.Cog):
         self.bot = bot
         self.db = db
         self._end_task = None
+        self._drawn = {}  # giveaway id -> winner whose announcement is being retried
 
     # --- persistance ---
 
@@ -73,6 +76,13 @@ class cmdanim(commands.Cog):
     def mark_ended(self, giveaway_id: int):
         self.db.execute("UPDATE giveaways SET ended = 1 WHERE id = ?", (giveaway_id,))
 
+    def reopen(self, giveaway_id: int):
+        # Due now: `gend` may have closed it long before its planned end
+        self.db.execute(
+            "UPDATE giveaways SET ended = 0, ends_at = MIN(ends_at, ?) WHERE id = ?",
+            (time.time(), giveaway_id),
+        )
+
     # --- boucle de fin automatique ---
 
     @commands.Cog.listener()
@@ -92,10 +102,28 @@ class cmdanim(commands.Cog):
     async def _finish_expired(self):
         now = time.time()
         for giveaway in self.list_expired_giveaways(now):
-            await self._finish_giveaway(giveaway)
+            guild = self.bot.get_guild(giveaway["guild_id"])
+            if guild is not None and guild.unavailable:  # its channels are not known yet
+                continue
+            try:
+                await self._finish_giveaway(giveaway)
+            except Exception as exc:
+                print(f"[DEBUG] Giveaway {giveaway['id']} non annoncé: {exc}")
 
     async def _finish_giveaway(self, giveaway: dict):
+        # Marked first, so that a result can never be announced in a loop
         self.mark_ended(giveaway["id"])
+        try:
+            await self._announce_result(giveaway)
+        except Exception as exc:
+            if is_outage(exc) and time.time() - giveaway["ends_at"] < RETRY_WINDOW_SECONDS:
+                self.reopen(giveaway["id"])
+            else:
+                self._drawn.pop(giveaway["id"], None)
+            raise
+        self._drawn.pop(giveaway["id"], None)
+
+    async def _announce_result(self, giveaway: dict):
         channel = self.bot.get_channel(giveaway["channel_id"])
         if channel is None:
             return
@@ -105,7 +133,8 @@ class cmdanim(commands.Cog):
                 f"{GIVEAWAY_EMOJI} Giveaway **{giveaway['prize']}** terminé sans participant."
             )
             return
-        winner_id = random.choice(entries)
+        # Same winner on a retry: the first announcement may have gone through
+        winner_id = self._drawn.setdefault(giveaway["id"], random.choice(entries))
         try:
             winner = await self.bot.fetch_user(winner_id)
             winner_label = winner.mention

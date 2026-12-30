@@ -22,6 +22,7 @@ from discord.ext import commands
 
 import social_feeds
 from social_feeds import KINDS, feed_url, parse_feed, parse_kick, new_items
+from command_errors import is_outage
 from mentions import asked_by
 
 CHECK_INTERVAL_SECONDS = 900  # Reddit limite fortement : 15 min est un bon compromis
@@ -183,7 +184,9 @@ class cmdsocialalerts(commands.Cog):
         try:
             await channel.send(content=content, embed=self.build_embed(feed, item),
                                allowed_mentions=asked_by(content))
-        except (discord.Forbidden, discord.HTTPException):
+        except (discord.Forbidden, discord.HTTPException) as exc:
+            if is_outage(exc):
+                raise
             return False
         return True
 
@@ -214,9 +217,17 @@ class cmdsocialalerts(commands.Cog):
 
         fresh = new_items(items, feed["last_uid"])
         sent = 0
+        reached = feed["last_uid"]
         for item in fresh:
-            if await self.announce(feed, item):
-                sent += 1
+            try:
+                sent += bool(await self.announce(feed, item))
+            except Exception as exc:
+                if not is_outage(exc):
+                    raise
+                # The marker stays before this item: the next round announces it
+                self.update_feed(feed["id"], last_uid=reached, last_check=now, failures=0)
+                return sent
+            reached = item.uid
         self.update_feed(feed["id"], last_uid=latest.uid, last_check=now, failures=0)
         return sent
 

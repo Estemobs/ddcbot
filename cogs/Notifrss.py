@@ -7,7 +7,10 @@ from urllib.parse import quote
 import aiohttp
 from discord.ext import commands
 
+from command_errors import is_outage
 from http_utils import get_bytes, get_json
+
+MESSAGE_LIMIT = 2000
 
 
 class cmdrss(commands.Cog):
@@ -16,6 +19,7 @@ class cmdrss(commands.Cog):
         self.db = db
         self.notification_lock = asyncio.Lock()
         self._notification_task = None
+        self._unsent = {}  # user id -> messages Discord could not take yet
 
     def list_notifications(self) -> list:
         rows = self.db.fetchall("SELECT id, show_name, season, number, airdate, user_id FROM notifications")
@@ -129,7 +133,7 @@ class cmdrss(commands.Cog):
                 if n["id"] not in keep_ids:
                     self.delete_notification(n["id"])
 
-            notifications_to_send = {}
+            notifications_to_send, self._unsent = self._unsent, {}
 
             for notification in compacted:
                 show_name = notification["show_name"]
@@ -177,9 +181,18 @@ class cmdrss(commands.Cog):
             for user_id, messages in notifications_to_send.items():
                 try:
                     user = await self.bot.fetch_user(user_id)
-                    await user.send("\n".join(messages))
-                except discord.DiscordException:
-                    continue
+                    while messages:
+                        # As many lines as one Discord message can hold, at least one
+                        count = 1
+                        while count < len(messages) and len("\n".join(messages[:count + 1])) <= MESSAGE_LIMIT:
+                            count += 1
+                        await user.send("\n".join(messages[:count]))
+                        messages = messages[count:]
+                except Exception as exc:
+                    if is_outage(exc):  # kept for the next round
+                        self._unsent[user_id] = messages
+                    else:
+                        print(f"[DEBUG] Sorties non envoyées à {user_id}: {exc}")
 
     async def _notification_loop(self):
         while True:
