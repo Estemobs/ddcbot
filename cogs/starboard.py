@@ -9,6 +9,8 @@ import asyncio
 import discord
 from discord.ext import commands
 
+from emoji_utils import emoji_key
+
 STARBOARD_EMOJI = "🌟"
 DEFAULT_MIN_STARS = 5
 
@@ -24,7 +26,7 @@ CONFIG_DEFAULTS = {
 def count_stars(message, emoji: str) -> int:
     """Nombre de reactions `emoji` sur le message, hors reaction du bot."""
     for reaction in getattr(message, "reactions", None) or []:
-        if str(reaction.emoji) == emoji:
+        if emoji_key(reaction.emoji) == emoji_key(emoji):
             return max(0, reaction.count - (1 if getattr(reaction, "me", False) else 0))
     return 0
 
@@ -181,7 +183,7 @@ class cmdstarboard(commands.Cog):
         if payload.guild_id is None or payload.user_id == self.bot.user.id:
             return
         cfg = self.get_starboard_config(payload.guild_id)
-        if cfg is None or not cfg["channel_id"] or str(payload.emoji) != cfg["emoji"]:
+        if cfg is None or not cfg["channel_id"] or emoji_key(payload.emoji) != emoji_key(cfg["emoji"]):
             return
         guild = self.bot.get_guild(payload.guild_id)
         if guild is None:

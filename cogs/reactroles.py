@@ -5,6 +5,7 @@ from discord.ext import commands
 
 from cogs.i18n import t
 from embed_utils import add_list
+from emoji_utils import emoji_key
 
 MESSAGE_LINK_RE = re.compile(r"channels/(\d+)/(\d+)/(\d+)")
 
@@ -22,6 +23,7 @@ class cmdreactroles(commands.Cog):
         self.db = db
 
     def add_binding(self, guild_id, channel_id, message_id, emoji, role_id):
+        self.remove_binding(guild_id, message_id, emoji)  # maybe saved under a former name
         self.db.execute(
             "INSERT INTO reaction_roles (guild_id, channel_id, message_id, emoji, role_id) "
             "VALUES (?, ?, ?, ?, ?) "
@@ -30,18 +32,26 @@ class cmdreactroles(commands.Cog):
         )
 
     def remove_binding(self, guild_id, message_id, emoji) -> bool:
-        cursor = self.db.execute(
-            "DELETE FROM reaction_roles WHERE guild_id = ? AND message_id = ? AND emoji = ?",
-            (guild_id, message_id, emoji),
+        rows = self._matching(guild_id, message_id, emoji)
+        for row in rows:
+            self.db.execute(
+                "DELETE FROM reaction_roles WHERE guild_id = ? AND message_id = ? AND emoji = ?",
+                (guild_id, message_id, row["emoji"]),
+            )
+        return bool(rows)
+
+    def _matching(self, guild_id, message_id, emoji) -> list:
+        """Links saved for this emoji under any of its names, latest first."""
+        rows = self.db.fetchall(
+            "SELECT role_id, channel_id, emoji FROM reaction_roles "
+            "WHERE guild_id = ? AND message_id = ? ORDER BY rowid DESC",
+            (guild_id, message_id),
         )
-        return cursor.rowcount > 0
+        key = emoji_key(emoji)
+        return [dict(row) for row in rows if emoji_key(row["emoji"]) == key]
 
     def get_binding(self, guild_id, message_id, emoji):
-        row = self.db.fetchone(
-            "SELECT role_id, channel_id FROM reaction_roles WHERE guild_id = ? AND message_id = ? AND emoji = ?",
-            (guild_id, message_id, emoji),
-        )
-        return dict(row) if row else None
+        return next(iter(self._matching(guild_id, message_id, emoji)), None)
 
     def list_bindings(self, guild_id):
         return self.db.fetchall(
