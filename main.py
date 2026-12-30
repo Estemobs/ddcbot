@@ -2,8 +2,8 @@ import asyncio
 import discord
 import json
 import os
+import time
 import traceback
-from datetime import datetime
 from discord.ext import commands
 from data.db import Database
 from admin import ADMIN_COMMANDS
@@ -188,7 +188,7 @@ async def on_command_error(ctx, error):
             "INSERT INTO error_logs (guild_id, user_id, command, error_type, error_message, traceback, occurred_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (guild_id, user_id, command_name, "user_error" if is_expected else "unexpected_error",
-             str(original), tb_str, datetime.utcnow().timestamp()),
+             str(original), tb_str, time.time()),
         )
     except Exception:
         pass
