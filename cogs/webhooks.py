@@ -10,21 +10,7 @@ import aiohttp
 import discord
 from discord.ext import commands
 
-DEFAULT_WEBHOOK_EVENTS = {
-    "member_join": True,
-    "member_leave": True,
-    "member_ban": True,
-    "member_unban": True,
-    "member_warn": True,
-    "member_kick": True,
-    "message_delete": False,
-    "message_edit": False,
-    "channel_create": False,
-    "channel_delete": False,
-    "role_create": False,
-    "role_delete": False,
-}
-
+from cog_defaults import DEFAULT_WEBHOOK_EVENTS
 
 MAX_QUOTE = 1000  # an embed field holds 1024 characters
 

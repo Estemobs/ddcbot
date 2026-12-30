@@ -24,6 +24,7 @@ from jinja2 import pass_context
 import sys as _sys
 _sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from data.db import Database
+from cog_defaults import DEFAULT_TICKET_CONFIG, DEFAULT_WEBHOOK_EVENTS, STATS_KINDS
 from casino_engine import CasinoEngine, CasinoError
 from shop_engine import ShopEngine, ShopError, describe_item
 from web_dashboard.i18n import tr, resolve_lang, get_text
@@ -825,12 +826,22 @@ async def tickets_save_config(
         "welcome_message=excluded.welcome_message, close_message=excluded.close_message, "
         "max_open_tickets=excluded.max_open_tickets",
         (guild_id, int(enabled), category_id or None, log_channel_id or None,
-         welcome_message or None, close_message or None, max_open_tickets),
+         welcome_message.strip() or DEFAULT_TICKET_CONFIG["welcome_message"],
+         close_message.strip() or DEFAULT_TICKET_CONFIG["close_message"], max_open_tickets),
     )
     return RedirectResponse(f"/guild/{guild_id}/tickets", status_code=303)
 
 
 # ── Webhooks ──
+
+def _webhook_events(events_json) -> dict:
+    """Every event with its state; the defaults fill in what is not stored."""
+    try:
+        stored = json.loads(events_json or "{}")
+    except json.JSONDecodeError:
+        stored = {}
+    return {**DEFAULT_WEBHOOK_EVENTS, **(stored if isinstance(stored, dict) else {})}
+
 
 @app.get("/guild/{guild_id}/webhooks", response_class=HTMLResponse)
 async def webhooks_page(request: Request, guild_id: int):
@@ -839,19 +850,14 @@ async def webhooks_page(request: Request, guild_id: int):
     )
     config = None
     if cfg_row:
-        events = {}
-        if cfg_row["events_json"]:
-            try:
-                events = json.loads(cfg_row["events_json"])
-            except json.JSONDecodeError:
-                pass
         config = {
             "webhook_url": cfg_row["webhook_url"],
             "enabled": bool(cfg_row["enabled"]),
-            "events": events,
+            "events": _webhook_events(cfg_row["events_json"]),
         }
     return templates.TemplateResponse(request, "webhooks.html", {
         "request": request, "guild_id": guild_id, "config": config,
+        "events": config["events"] if config else DEFAULT_WEBHOOK_EVENTS,
     })
 
 
@@ -860,13 +866,14 @@ async def webhooks_save_config(
     guild_id: int,
     enabled: str = Form("0"),
     webhook_url: str = Form(""),
-    events_json: str = Form("{}"),
+    events: list[str] = Form([]),
 ):
+    events_json = json.dumps({event: event in events for event in DEFAULT_WEBHOOK_EVENTS})
     db.execute(
         "INSERT INTO webhook_config (guild_id, webhook_url, enabled, events_json) "
         "VALUES (?, ?, ?, ?) ON CONFLICT(guild_id) DO UPDATE SET "
         "webhook_url=excluded.webhook_url, enabled=excluded.enabled, events_json=excluded.events_json",
-        (guild_id, webhook_url or None, int(enabled), events_json or None),
+        (guild_id, webhook_url or None, int(enabled), events_json),
     )
     return RedirectResponse(f"/guild/{guild_id}/webhooks", status_code=303)
 
@@ -1291,13 +1298,8 @@ async def api_guild_webhooks(guild_id: int):
     )
     config = None
     if row:
-        events = {}
-        if row["events_json"]:
-            try:
-                events = json.loads(row["events_json"])
-            except json.JSONDecodeError:
-                pass
-        config = {"webhook_url": row["webhook_url"], "enabled": bool(row["enabled"]), "events": events}
+        config = {"webhook_url": row["webhook_url"], "enabled": bool(row["enabled"]),
+                  "events": _webhook_events(row["events_json"])}
     return {"config": config}
 
 
@@ -2122,13 +2124,12 @@ async def tempvoice_save(
 
 @app.get("/guild/{guild_id}/statschannels", response_class=HTMLResponse)
 async def statschannels_page(request: Request, guild_id: int):
-    from cogs.statschannels import KINDS
     entries = db.fetchall(
         "SELECT * FROM stats_channels WHERE guild_id = ? ORDER BY channel_id", (guild_id,)
     )
     return templates.TemplateResponse(request, "statschannels.html", {
         "request": request, "guild_id": guild_id, "entries": entries,
-        "kinds": [(key, label) for key, (label, _) in KINDS.items()],
+        "kinds": [(key, label) for key, (label, _) in STATS_KINDS.items()],
     })
 
 
@@ -2140,8 +2141,7 @@ async def statschannels_add(
     template: str = Form("{label} : {value}"),
     role_id: str = Form(""),
 ):
-    from cogs.statschannels import KINDS
-    if channel_id.strip().isdigit() and kind in KINDS:
+    if channel_id.strip().isdigit() and kind in STATS_KINDS:
         db.execute(
             "INSERT INTO stats_channels (channel_id, guild_id, kind, template, role_id) "
             "VALUES (?, ?, ?, ?, ?) ON CONFLICT(channel_id) DO UPDATE SET "

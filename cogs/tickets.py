@@ -13,6 +13,7 @@ import time
 import discord
 from discord.ext import commands
 
+from cog_defaults import DEFAULT_TICKET_CONFIG
 from settings_fields import Field, FieldError, apply_field, describe_fields
 
 # Les identifiants sont fixes : c'est ce qui permet aux boutons de continuer a
@@ -73,16 +74,6 @@ class TicketCloseView(discord.ui.View):
         await self.cog.close_and_delete(
             interaction.channel, interaction.user, "Fermé depuis le bouton"
         )
-
-
-DEFAULT_TICKET_CONFIG = {
-    "enabled": False,
-    "category_id": None,
-    "log_channel_id": None,
-    "welcome_message": "Bienvenue dans votre ticket. Decrivez votre probleme.",
-    "close_message": "Ticket ferme. Merci.",
-    "max_open_tickets": 5,
-}
 
 
 class cmdtickets(commands.Cog):

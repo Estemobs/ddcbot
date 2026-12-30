@@ -5,6 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import conftest  # noqa: F401
 
 import json
+import re
+import subprocess
 import unittest
 
 # Pointe la base du dashboard vers une base en memoire AVANT l'import du module.
@@ -13,6 +15,8 @@ os.environ["DDC_DB_PATH"] = ":memory:"
 from fastapi.testclient import TestClient  # noqa: E402
 import web_dashboard.main as dashboard  # noqa: E402
 
+from cog_defaults import DEFAULT_TICKET_CONFIG, DEFAULT_WEBHOOK_EVENTS  # noqa: E402
+from cogs.webhooks import cmdwebhooks  # noqa: E402
 from data.db import Database  # noqa: E402
 
 GUILD = 12345
@@ -511,6 +515,54 @@ class TestNewModulePages(unittest.TestCase):
             "SELECT * FROM tempvoice_config WHERE guild_id = ?", (GUILD,)
         )
         self.assertEqual((row["hub_channel_id"], row["user_limit"]), (777, 5))
+
+    def test_every_page_opens_without_discord_py(self):
+        """The dashboard image does not ship discord.py; the stub used here would hide it."""
+        script = (
+            "import sys; sys.modules['discord'] = None\n"
+            "import web_dashboard.main as d\n"
+            "from fastapi.testclient import TestClient\n"
+            "c = TestClient(d.app, raise_server_exceptions=False)\n"
+            "for m in d.GUILD_MODULES:\n"
+            "    code = c.get('/guild/1/' + m['slug']).status_code\n"
+            "    if code >= 400: print(m['slug'], code)\n"
+            "print('checked', len(d.GUILD_MODULES))\n"
+        )
+        env = {**os.environ, "DDC_DB_PATH": ":memory:", "DASHBOARD_ALLOW_NO_AUTH": "1"}
+        env.pop("DASHBOARD_TOKEN", None)
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        out = subprocess.run([sys.executable, "-c", script], cwd=root, env=env,
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.stdout.strip(), f"checked {len(dashboard.GUILD_MODULES)}", out.stderr)
+
+    def test_ticket_messages_left_empty_fall_back_to_the_defaults(self):
+        resp = self.client.post(f"/guild/{GUILD}/tickets/config", data={
+            "category_id": "", "max_open_tickets": "", "log_channel_id": "",
+            "welcome_message": "", "close_message": " ",
+        }, follow_redirects=False)
+        self.assertEqual(resp.status_code, 303)
+        row = dashboard.db.fetchone("SELECT * FROM ticket_config WHERE guild_id = ?", (GUILD,))
+        self.assertEqual(row["welcome_message"], DEFAULT_TICKET_CONFIG["welcome_message"])
+        self.assertEqual(row["close_message"], DEFAULT_TICKET_CONFIG["close_message"])
+
+    def _webhook_boxes(self):
+        body = self.client.get(f"/guild/{GUILD}/webhooks").text
+        return {name: bool(checked) for name, checked in
+                re.findall(r'name="events" value="(\w+)" (checked)?', body)}
+
+    def test_webhook_events_are_saved_one_by_one(self):
+        self.assertEqual(self._webhook_boxes(), DEFAULT_WEBHOOK_EVENTS)
+        chosen = ["member_ban", "message_delete"]
+        self.client.post(f"/guild/{GUILD}/webhooks/config", data={"enabled": "1", "events": chosen})
+        expected = {event: event in chosen for event in DEFAULT_WEBHOOK_EVENTS}
+        self.assertEqual(self._webhook_boxes(), expected)
+        self.assertEqual(cmdwebhooks(None, dashboard.db).get_config(GUILD)["events"], expected)
+
+    def test_webhook_page_survives_what_the_old_form_stored(self):
+        dashboard.db.execute(
+            "INSERT INTO webhook_config (guild_id, enabled, events_json) VALUES (?, 1, 'member_kick')", (GUILD,)
+        )
+        self.assertEqual(self._webhook_boxes(), DEFAULT_WEBHOOK_EVENTS)
 
     def test_stats_channel_add_and_delete(self):
         self.client.post(f"/guild/{GUILD}/statschannels/add", data={

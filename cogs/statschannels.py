@@ -18,20 +18,9 @@ import asyncio
 import discord
 from discord.ext import commands
 
-UPDATE_INTERVAL_SECONDS = 600  # 2 renommages / 10 min par salon cote Discord
+from cog_defaults import STATS_KINDS as KINDS
 
-# Chaque type sait se calculer depuis la guilde, sans appel reseau.
-KINDS = {
-    "members": ("Membres", lambda g, role: g.member_count or len(g.members)),
-    "humans": ("Humains", lambda g, role: sum(1 for m in g.members if not m.bot)),
-    "bots": ("Bots", lambda g, role: sum(1 for m in g.members if m.bot)),
-    "online": ("En ligne", lambda g, role: sum(
-        1 for m in g.members if str(getattr(m, "status", "offline")) != "offline")),
-    "boosts": ("Boosts", lambda g, role: g.premium_subscription_count or 0),
-    "roles": ("Roles", lambda g, role: len(g.roles)),
-    "channels": ("Salons", lambda g, role: len(g.channels)),
-    "role": ("Role", lambda g, role: len(role.members) if role is not None else 0),
-}
+UPDATE_INTERVAL_SECONDS = 600  # 2 renommages / 10 min par salon cote Discord
 
 
 class cmdstatschannels(commands.Cog):

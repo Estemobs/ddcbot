@@ -23,72 +23,18 @@
       <label>{{ t('webhooks.url') }}</label>
       <input type="text" name="webhook_url" value="{{ config.webhook_url if config and config.webhook_url else '' }}" placeholder="https://discord.com/api/webhooks/...">
     </div>
+    {% for event, active in events.items() %}
     <div class="toggle-row">
       <div>
-        <div class="toggle-label">member_join</div>
-        <div class="toggle-desc">{{ t('webhooks.event_join') }}</div>
+        <div class="toggle-label">{{ event }}</div>
+        <div class="toggle-desc">{{ t('webhooks.event.' ~ event) }}</div>
       </div>
       <label class="toggle">
-        <input type="checkbox" name="events_json" value="member_join"
-          {% if config and config.events.get('member_join', true) %}checked{% endif %}>
+        <input type="checkbox" name="events" value="{{ event }}" {% if active %}checked{% endif %}>
         <span class="slider"></span>
       </label>
     </div>
-    <div class="toggle-row">
-      <div>
-        <div class="toggle-label">member_leave</div>
-        <div class="toggle-desc">{{ t('webhooks.event_leave') }}</div>
-      </div>
-      <label class="toggle">
-        <input type="checkbox" name="events_json" value="member_leave"
-          {% if config and config.events.get('member_leave', true) %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
-    </div>
-    <div class="toggle-row">
-      <div>
-        <div class="toggle-label">member_ban</div>
-        <div class="toggle-desc">{{ t('webhooks.event_ban') }}</div>
-      </div>
-      <label class="toggle">
-        <input type="checkbox" name="events_json" value="member_ban"
-          {% if config and config.events.get('member_ban', true) %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
-    </div>
-    <div class="toggle-row">
-      <div>
-        <div class="toggle-label">member_unban</div>
-        <div class="toggle-desc">{{ t('webhooks.event_unban') }}</div>
-      </div>
-      <label class="toggle">
-        <input type="checkbox" name="events_json" value="member_unban"
-          {% if config and config.events.get('member_unban', true) %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
-    </div>
-    <div class="toggle-row">
-      <div>
-        <div class="toggle-label">member_warn</div>
-        <div class="toggle-desc">{{ t('webhooks.event_warn') }}</div>
-      </div>
-      <label class="toggle">
-        <input type="checkbox" name="events_json" value="member_warn"
-          {% if config and config.events.get('member_warn', true) %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
-    </div>
-    <div class="toggle-row">
-      <div>
-        <div class="toggle-label">member_kick</div>
-        <div class="toggle-desc">{{ t('webhooks.event_kick') }}</div>
-      </div>
-      <label class="toggle">
-        <input type="checkbox" name="events_json" value="member_kick"
-          {% if config and config.events.get('member_kick', true) %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
-    </div>
+    {% endfor %}
     <button type="submit" class="btn btn-primary">{{ t('btn.save') }}</button>
   </form>
 </div>
