@@ -1,8 +1,8 @@
-# Contribution
+# Contributing
 
-Merci de vouloir contribuer à DDCBot !
+Thank you for wanting to contribute to DDCBot!
 
-## Développement
+## Development
 
 ```bash
 python3 -m venv .venv
@@ -11,7 +11,7 @@ pip install -r requirements.txt -r requirements-dashboard.txt
 python main.py
 ```
 
-## Vérifications avant PR
+## Checks before a PR
 
 ```bash
 flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
@@ -21,16 +21,16 @@ pytest -q
 
 ## Architecture
 
-- Les cogs vivent dans `cogs/`, la base SQLite et ses migrations dans `data/`, `main.py` reste à la racine.
-- Voir `docs/architecture.md` pour le détail de l'architecture (cogs, persistance SQLite, gate admin, diagnostics).
+- The cogs live in `cogs/`, the SQLite database and its migrations in `data/`, `main.py` stays at the root.
+- See `docs/architecture.md` for the details of the architecture (cogs, SQLite persistence, admin gate, diagnostics).
 
 ## Pull requests
 
-1. Décrivez le problème résolu.
-2. Lancez les vérifications ci-dessus.
-3. Testez le bot dans un serveur de test Discord.
-4. Référencez l'issue concernée dans la description.
+1. Describe the problem that is solved.
+2. Run the checks above.
+3. Try the bot in a Discord test server.
+4. Mention the related issue in the description.
 
-## Licence
+## License
 
-Ce projet est sous licence GNU General Public License v3.0 (GPL-3.0). Toute contribution est acceptée sous cette licence ; toute version modifiée ou redistribuée doit rester sous GPL-3.0 avec le code source.
+This project is under the GNU General Public License v3.0 (GPL-3.0). Every contribution is accepted under this license; any modified or redistributed version must stay under GPL-3.0 with the source code.

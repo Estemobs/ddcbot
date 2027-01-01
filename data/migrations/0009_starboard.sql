@@ -1,4 +1,4 @@
--- Systeme Starboard
+-- Starboard system
 CREATE TABLE IF NOT EXISTS starboard_config (
     guild_id INTEGER PRIMARY KEY,
     channel_id INTEGER,

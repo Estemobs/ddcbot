@@ -24,14 +24,14 @@ class TestItemCreation(unittest.TestCase):
         self.shop = _shop()
 
     def test_a_ticket_item_points_at_a_game(self):
-        self.shop.create_item(GUILD, "ticket-loto", "Ticket de Loto", "ticket", "loto", 5000)
-        item = self.shop.get_item(GUILD, "ticket-loto")
+        self.shop.create_item(GUILD, "lottery-ticket", "Lottery Ticket", "ticket", "lottery", 5000)
+        item = self.shop.get_item(GUILD, "lottery-ticket")
         self.assertEqual((item["kind"], item["value"], item["price"]),
-                         ("ticket", "loto", 5000))
+                         ("ticket", "lottery", 5000))
 
     def test_slug_is_normalised(self):
-        self.shop.create_item(GUILD, "Ticket De Loto", "x", "item", "y", 1)
-        self.assertIsNotNone(self.shop.get_item(GUILD, "ticket-de-loto"))
+        self.shop.create_item(GUILD, "Lottery Ticket 2", "x", "item", "y", 1)
+        self.assertIsNotNone(self.shop.get_item(GUILD, "lottery-ticket-2"))
 
     def test_lookup_is_case_insensitive(self):
         self.shop.create_item(GUILD, "vip", "VIP", "role", "777", 1)
@@ -39,11 +39,11 @@ class TestItemCreation(unittest.TestCase):
 
     def test_a_role_item_needs_a_numeric_id(self):
         with self.assertRaises(ShopError):
-            self.shop.create_item(GUILD, "vip", "VIP", "role", "pas-un-id", 1)
+            self.shop.create_item(GUILD, "vip", "VIP", "role", "not-an-id", 1)
 
     def test_unknown_kind_is_refused(self):
         with self.assertRaises(ShopError):
-            self.shop.create_item(GUILD, "x", "X", "licorne", "y", 1)
+            self.shop.create_item(GUILD, "x", "X", "unicorn", "y", 1)
 
     def test_empty_slug_is_refused(self):
         with self.assertRaises(ShopError):
@@ -91,8 +91,8 @@ class TestItemCreation(unittest.TestCase):
 class TestPurchaseRules(unittest.TestCase):
     def setUp(self):
         self.shop = _shop()
-        self.shop.create_item(GUILD, "ticket-loto", "Ticket", "ticket", "loto", 5000)
-        self.item = self.shop.get_item(GUILD, "ticket-loto")
+        self.shop.create_item(GUILD, "lottery-ticket", "Ticket", "ticket", "lottery", 5000)
+        self.item = self.shop.get_item(GUILD, "lottery-ticket")
 
     def _check(self, **kwargs):
         kwargs.setdefault("balance", 10 ** 9)
@@ -117,21 +117,21 @@ class TestPurchaseRules(unittest.TestCase):
 
     def test_disabled_item_cannot_be_bought(self):
         self.shop.update_item(self.item["id"], enabled=0)
-        self.assertIsNotNone(self._check(item=self.shop.get_item(GUILD, "ticket-loto")))
+        self.assertIsNotNone(self._check(item=self.shop.get_item(GUILD, "lottery-ticket")))
 
     def test_required_role_gates_the_purchase(self):
         self.shop.update_item(self.item["id"], required_role_id=777)
-        gated = self.shop.get_item(GUILD, "ticket-loto")
+        gated = self.shop.get_item(GUILD, "lottery-ticket")
         self.assertIsNotNone(self._check(item=gated, role_ids=[1]))
         self.assertIsNone(self._check(item=gated, role_ids=[777]))
 
     def test_out_of_stock(self):
         self.shop.update_item(self.item["id"], stock=0)
-        self.assertIsNotNone(self._check(item=self.shop.get_item(GUILD, "ticket-loto")))
+        self.assertIsNotNone(self._check(item=self.shop.get_item(GUILD, "lottery-ticket")))
 
     def test_cannot_buy_more_than_the_stock(self):
         self.shop.update_item(self.item["id"], stock=2)
-        limited = self.shop.get_item(GUILD, "ticket-loto")
+        limited = self.shop.get_item(GUILD, "lottery-ticket")
         self.assertIsNotNone(self._check(item=limited, quantity=3))
         self.assertIsNone(self._check(item=limited, quantity=2))
 
@@ -141,10 +141,10 @@ class TestPurchaseRules(unittest.TestCase):
 
     def test_per_user_limit(self):
         self.shop.update_item(self.item["id"], per_user_limit=2)
-        limited = self.shop.get_item(GUILD, "ticket-loto")
+        limited = self.shop.get_item(GUILD, "lottery-ticket")
         self.shop.record_purchase(GUILD, PLAYER, limited, 2)
         self.assertIsNotNone(self._check(item=limited))
-        # La limite est par joueur : un autre membre peut encore acheter.
+        # The limit is per player: another member can still buy.
         self.assertIsNone(
             self.shop.check_purchase(limited, GUILD, 999, 1, balance=10 ** 9)
         )
@@ -153,16 +153,16 @@ class TestPurchaseRules(unittest.TestCase):
 class TestPurchaseRecording(unittest.TestCase):
     def setUp(self):
         self.shop = _shop()
-        self.shop.create_item(GUILD, "boisson", "Boisson", "item", "Canette", 100, stock=3)
-        self.item = self.shop.get_item(GUILD, "boisson")
+        self.shop.create_item(GUILD, "drink", "Drink", "item", "Can", 100, stock=3)
+        self.item = self.shop.get_item(GUILD, "drink")
 
     def test_limited_stock_decreases(self):
         self.shop.record_purchase(GUILD, PLAYER, self.item, 2)
-        self.assertEqual(self.shop.get_item(GUILD, "boisson")["stock"], 1)
+        self.assertEqual(self.shop.get_item(GUILD, "drink")["stock"], 1)
 
     def test_stock_never_goes_negative(self):
         self.shop.record_purchase(GUILD, PLAYER, self.item, 10)
-        self.assertEqual(self.shop.get_item(GUILD, "boisson")["stock"], 0)
+        self.assertEqual(self.shop.get_item(GUILD, "drink")["stock"], 0)
 
     def test_unlimited_stock_is_untouched(self):
         self.shop.create_item(GUILD, "infini", "Infini", "item", "X", 1)
@@ -185,43 +185,43 @@ class TestPurchaseRecording(unittest.TestCase):
 
 
 class TestTheFullChain(unittest.TestCase):
-    """Boutique -> ticket -> jeu reserve aux tickets : c'est ce qui manquait."""
+    """Shop -> ticket -> ticket-only game: this is what was missing."""
 
     def setUp(self):
         db = Database(path=":memory:")
         self.shop = ShopEngine(db)
         self.casino = CasinoEngine(db)
-        self.casino.create_game(GUILD, "loto", "Loto", price=0,
+        self.casino.create_game(GUILD, "lottery", "Lottery", price=0,
                                 access=[{"kind": "ticket"}])
-        self.shop.create_item(GUILD, "ticket-loto", "Ticket", "ticket", "loto", 5000)
+        self.shop.create_item(GUILD, "lottery-ticket", "Ticket", "ticket", "lottery", 5000)
 
     def test_a_ticket_only_game_is_unreachable_without_buying(self):
-        game = self.casino.get_game(GUILD, "loto")
+        game = self.casino.get_game(GUILD, "lottery")
         self.assertIsNone(
             self.casino.resolve_access(game, has_ticket=False, balance=10 ** 9)
         )
 
     def test_buying_the_ticket_opens_the_game(self):
-        # Ce que fait ,acheter : deposer l'entree dans l'inventaire.
-        self.casino.add_item(GUILD, PLAYER, "loto", "ticket")
-        game = self.casino.get_game(GUILD, "loto")
+        # What ,buy does: put the entry in the inventory.
+        self.casino.add_item(GUILD, PLAYER, "lottery", "ticket")
+        game = self.casino.get_game(GUILD, "lottery")
         chosen = self.casino.resolve_access(
-            game, has_ticket=self.casino.has_ticket(GUILD, PLAYER, "loto")
+            game, has_ticket=self.casino.has_ticket(GUILD, PLAYER, "lottery")
         )
         self.assertEqual(chosen["kind"], "ticket")
 
     def test_the_ticket_is_consumed_once(self):
-        self.casino.add_item(GUILD, PLAYER, "loto", "ticket")
-        self.assertTrue(self.casino.take_ticket(GUILD, PLAYER, "loto"))
-        self.assertFalse(self.casino.has_ticket(GUILD, PLAYER, "loto"))
+        self.casino.add_item(GUILD, PLAYER, "lottery", "ticket")
+        self.assertTrue(self.casino.take_ticket(GUILD, PLAYER, "lottery"))
+        self.assertFalse(self.casino.has_ticket(GUILD, PLAYER, "lottery"))
 
 
 class TestDescriptions(unittest.TestCase):
     def test_each_kind_is_described(self):
-        self.assertIn("loto", describe_item({"kind": "ticket", "value": "loto"}))
+        self.assertIn("lottery", describe_item({"kind": "ticket", "value": "lottery"}))
         self.assertIn("VIP", describe_item({"kind": "role", "value": "777"},
                                            role_names={777: "VIP"}))
-        self.assertIn("Canette", describe_item({"kind": "item", "value": "Canette"}))
+        self.assertIn("Can", describe_item({"kind": "item", "value": "Can"}))
 
     def test_an_unknown_role_falls_back_to_its_id(self):
         self.assertIn("777", describe_item({"kind": "role", "value": "777"}))
@@ -232,14 +232,14 @@ class TestDescriptions(unittest.TestCase):
 
 
 class TestCommandNaming(unittest.TestCase):
-    """Les noms de commandes sont en anglais ; le francais reste dans les textes."""
+    """Command names are in English."""
 
     def setUp(self):
         from cogs.diagnostics import EXPECTED_COMMANDS
         self.expected = EXPECTED_COMMANDS
 
     def test_the_catalogue_is_games_and_the_shop_sells(self):
-        """`,shop` listait des jeux sans rien vendre : le nom part a la boutique."""
+        """`,shop` listed games without selling anything: the name goes to the shop."""
         self.assertIn("games", self.expected)
         self.assertIn("shop", self.expected)
 

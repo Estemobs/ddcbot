@@ -26,7 +26,7 @@ def is_discord_file(url: str) -> bool:
 
 
 def download_image(url: str) -> bytes:
-    """Telecharge un fichier Discord, sans suivre de redirection ni depasser la limite."""
+    """Download a Discord file, without following redirects or going over the limit."""
     if not is_discord_file(url):
         raise ValueError("host not allowed")
     with requests.get(url, timeout=30, stream=True, allow_redirects=False) as response:
@@ -66,16 +66,16 @@ class cmdai(commands.Cog):
             result = reader.readtext(np.array(img))
             return " ".join([item[1] for item in result])
         except ModuleNotFoundError:
-            return "OCR manquant: pip install easyocr torch torchvision"
+            return "OCR missing: pip install easyocr torch torchvision"
         except Exception:
-            return "Erreur extraction texte."
+            return "Text extraction error."
 
     def _improve_image_quality(self, image_source):
         try:
             import cv2
             import numpy as np
         except ModuleNotFoundError as exc:
-            raise RuntimeError(f"CV2 manquant: {exc}") from exc
+            raise RuntimeError(f"CV2 missing: {exc}") from exc
 
         if isinstance(image_source, (bytes, bytearray)):
             raw_bytes = bytes(image_source)
@@ -85,19 +85,19 @@ class cmdai(commands.Cog):
         img = np.array(bytearray(raw_bytes), dtype=np.uint8)
         img = cv2.imdecode(img, cv2.IMREAD_COLOR)
         if img is None:
-            raise RuntimeError("Image invalide")
+            raise RuntimeError("Invalid image")
         img = cv2.bilateralFilter(img, 9, 75, 75)
         _, jpeg = cv2.imencode(".jpg", img)
         return jpeg.tobytes()
 
     def _extract_useful_content(self, content: str) -> str | None:
-        """Extrait le contenu utile d'une réponse."""
+        """Extract the useful content of an answer."""
         if not content or not content.strip():
             return None
 
         lowered = content.lower()
 
-        # Rejet des erreurs évidentes
+        # Reject obvious errors
         if any(
             x in lowered
             for x in [
@@ -113,10 +113,10 @@ class cmdai(commands.Cog):
         ):
             return None
 
-        # Nettoie le texte
+        # Clean the text
         text = content.strip()
 
-        # Enlève le HTML si présent
+        # Remove the HTML, if any
         if "<" in text:
             text = re.sub(r"<[^>]+>", " ", text)
             text = re.sub(r"\s+", " ", text).strip()
@@ -127,11 +127,11 @@ class cmdai(commands.Cog):
         try:
             from g4f.client import AsyncClient
         except ModuleNotFoundError as exc:
-            raise RuntimeError(f"g4f manquant: {exc}") from exc
+            raise RuntimeError(f"g4f missing: {exc}") from exc
 
         messages = [{"role": "user", "content": prompt_text}]
 
-        # Providers sans clé API qui marchent bien
+        # Providers without an API key that work well
         models_and_providers = [
             ("gpt-4", None),  # Auto-select
             ("gpt-3.5-turbo", None),
@@ -141,7 +141,7 @@ class cmdai(commands.Cog):
 
         for model_name, _provider in models_and_providers:
             try:
-                print(f"[AI] Tentative avec {model_name}...")
+                print(f"[AI] Trying {model_name}...")
                 client = AsyncClient(timeout=PROVIDER_TIMEOUT)
 
                 kwargs = {
@@ -171,10 +171,10 @@ class cmdai(commands.Cog):
                 print(f"[AI] ✗ {model_name}: {str(exc)[:80]}")
                 continue
 
-        raise RuntimeError("Aucun provider gratuit n'a fonctionné. Réessaye plus tard.")
+        raise RuntimeError("No free provider worked. Try again later.")
 
     async def _send_markdown_chunks(self, ctx, content: str):
-        """Envoie le contenu par chunks de 1900 chars."""
+        """Send the content in chunks of 1900 characters."""
         char_limit = 1900
         for i in range(0, len(content), char_limit):
             chunk = content[i : i + char_limit]
@@ -183,9 +183,9 @@ class cmdai(commands.Cog):
 
     @commands.command()
     async def homework(self, ctx):
-        """Résout un devoir à partir d'une image."""
-        print(f"[DEVOIR] Lancé par {ctx.author}")
-        await ctx.send("Envoie une image en pièce jointe (ou un lien Discord vers une image).")
+        """Solve a homework exercise from an image."""
+        print(f"[HOMEWORK] Started by {ctx.author}")
+        await ctx.send("Send an image as an attachment (or a Discord link to an image).")
 
         def check(msg):
             return msg.author == ctx.author and msg.channel == ctx.channel
@@ -193,27 +193,27 @@ class cmdai(commands.Cog):
         try:
             message = await self.bot.wait_for("message", timeout=60.0, check=check)
         except asyncio.TimeoutError:
-            await ctx.send("Timeout - aucune image envoyée.")
+            await ctx.send("Timeout - no image sent.")
             return
 
         if message.attachments:
             if message.attachments[0].size > MAX_IMAGE_BYTES:
-                await ctx.send("Image trop lourde (10 Mo au maximum).")
+                await ctx.send("Image too large (10 MB at most).")
                 return
             image_source = await message.attachments[0].read()
         elif message.content:
             image_source = message.content.strip()
             if not is_discord_file(image_source):
-                await ctx.send("Envoie l'image en pièce jointe : les liens hors de Discord ne sont pas acceptés.")
+                await ctx.send("Send the image as an attachment: links outside Discord are not accepted.")
                 return
         else:
-            await ctx.send("Image ou lien invalide.")
+            await ctx.send("Invalid image or link.")
             return
 
         loop = asyncio.get_running_loop()
 
-        # Amélioration image
-        await ctx.send("Amélioration image...")
+        # Improve the image
+        await ctx.send("Improving the image...")
         try:
             improved_bytes = await loop.run_in_executor(
                 None,
@@ -221,30 +221,30 @@ class cmdai(commands.Cog):
                 image_source,
             )
         except Exception as exc:
-            print(f"[DEVOIR] Image refusée: {exc}")
-            await ctx.send("Image illisible ou inaccessible.")
+            print(f"[HOMEWORK] Image refused: {exc}")
+            await ctx.send("Image unreadable or unreachable.")
             return
 
         # OCR
-        await ctx.send("Extraction texte...")
+        await ctx.send("Extracting the text...")
         text = await loop.run_in_executor(
             None, self._extract_text_from_image, improved_bytes
         )
         if not text or len(text.strip()) < 10:
-            await ctx.send("Aucun texte détecté.")
+            await ctx.send("No text detected.")
             return
 
         # IA
-        await ctx.send("Génération réponse...")
+        await ctx.send("Generating the answer...")
         try:
             answer = await self._generate_ai_answer(text)
             await self._send_markdown_chunks(ctx, answer)
         except Exception as exc:
-            await ctx.send(f"Erreur IA: {exc}")
+            await ctx.send(f"AI error: {exc}")
 
     @commands.Cog.listener()
     async def on_message(self, message):
-        """Répond aux mentions (avec un rate-limit par utilisateur)."""
+        """Answer mentions (with a rate limit per user)."""
         if (
             message.author.bot
             or not message.guild
@@ -266,7 +266,7 @@ class cmdai(commands.Cog):
         last[message.author.id] = now
         self._last_ai_reply = last
 
-        await message.channel.send("Je réfléchis...")
+        await message.channel.send("Thinking...")
 
         async def send_answer(text: str):
             await self._send_markdown_chunks(message.channel, text)
@@ -274,7 +274,7 @@ class cmdai(commands.Cog):
         try:
             await self._generate_ai_answer(content, on_answer_sent=send_answer)
         except Exception as exc:
-            await message.channel.send(f"Erreur: {exc}")
+            await message.channel.send(f"Error: {exc}")
 
 
 def setup(bot):

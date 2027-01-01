@@ -19,7 +19,7 @@ class cmdanim(commands.Cog):
         self._end_task = None
         self._drawn = {}  # giveaway id -> winner whose announcement is being retried
 
-    # --- persistance ---
+    # --- persistence ---
 
     def create_giveaway(self, guild_id, channel_id, message_id, prize, ends_at, host_id) -> int:
         self.db.execute(
@@ -83,7 +83,7 @@ class cmdanim(commands.Cog):
             (time.time(), giveaway_id),
         )
 
-    # --- boucle de fin automatique ---
+    # --- automatic end loop ---
 
     @commands.Cog.listener()
     async def on_ready(self):
@@ -108,7 +108,7 @@ class cmdanim(commands.Cog):
             try:
                 await self._finish_giveaway(giveaway)
             except Exception as exc:
-                print(f"[DEBUG] Giveaway {giveaway['id']} non annoncé: {exc}")
+                print(f"[DEBUG] Giveaway {giveaway['id']} not announced: {exc}")
 
     async def _finish_giveaway(self, giveaway: dict):
         # Marked first, so that a result can never be announced in a loop
@@ -130,7 +130,7 @@ class cmdanim(commands.Cog):
         entries = self.list_entries(giveaway["id"])
         if not entries:
             await channel.send(
-                f"{GIVEAWAY_EMOJI} Giveaway **{giveaway['prize']}** terminé sans participant."
+                f"{GIVEAWAY_EMOJI} Giveaway **{giveaway['prize']}** ended without participants."
             )
             return
         # Same winner on a retry: the first announcement may have gone through
@@ -141,53 +141,53 @@ class cmdanim(commands.Cog):
         except (discord.Forbidden, discord.HTTPException, discord.NotFound):
             winner_label = f"<@{winner_id}>"
         await channel.send(
-            f"{GIVEAWAY_EMOJI} Giveaway **{giveaway['prize']}** terminé ! "
-            f"Félicitations **{winner_label}** !"
+            f"{GIVEAWAY_EMOJI} Giveaway **{giveaway['prize']}** ended! "
+            f"Congratulations **{winner_label}**!"
         )
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def gstart(self, ctx, duration: int, *, prize: str):
         if self.get_active_giveaway_by_guild(ctx.guild.id) is not None:
-            return await ctx.send("Il y a déjà un giveaway en cours sur ce serveur.")
+            return await ctx.send("There is already a giveaway running on this server.")
         if duration <= 0:
-            return await ctx.send("La durée doit être supérieure à 0 secondes.")
+            return await ctx.send("The duration must be greater than 0 seconds.")
 
         ends_at = time.time() + duration
         embed = discord.Embed(
             title=f"{GIVEAWAY_EMOJI} Giveaway : {prize}",
-            description=f"Réagissez avec {GIVEAWAY_EMOJI} pour participer !",
+            description=f"React with {GIVEAWAY_EMOJI} to take part!",
             color=discord.Color.blurple(),
         )
         embed.add_field(
-            name="Fin du giveaway",
+            name="End of the giveaway",
             value=f"<t:{int(ends_at)}:R>",
             inline=False,
         )
-        embed.set_footer(text=f"Organisé par {ctx.author.display_name}")
+        embed.set_footer(text=f"Hosted by {ctx.author.display_name}")
 
         message = await ctx.send(embed=embed)
         await message.add_reaction(GIVEAWAY_EMOJI)
         self.create_giveaway(ctx.guild.id, ctx.channel.id, message.id, prize, ends_at, ctx.author.id)
-        await ctx.send(f"Giveaway démarré pour {duration} secondes ! Prix : {prize}")
+        await ctx.send(f"Giveaway started for {duration} seconds! Prize: {prize}")
 
     @commands.command()
     async def gend(self, ctx):
         giveaway = self.get_active_giveaway_by_guild(ctx.guild.id)
         if giveaway is None:
-            return await ctx.send("Il n'y a pas de giveaway en cours sur ce serveur.")
+            return await ctx.send("There is no giveaway running on this server.")
         await self._finish_giveaway(giveaway)
 
     @commands.command()
     async def gcancel(self, ctx):
         giveaway = self.get_active_giveaway_by_guild(ctx.guild.id)
         if giveaway is None:
-            return await ctx.send("Il n'y a pas de giveaway en cours sur ce serveur.")
+            return await ctx.send("There is no giveaway running on this server.")
         self.mark_ended(giveaway["id"])
-        await ctx.send(f"Giveaway annulé ! Le prix était {giveaway['prize']}.")
+        await ctx.send(f"Giveaway cancelled! The prize was {giveaway['prize']}.")
 
-    # --- participation par réaction ---
+    # --- participation by reaction ---
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload):

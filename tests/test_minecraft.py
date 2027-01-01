@@ -46,10 +46,10 @@ class TestMinecraftConfig(unittest.TestCase):
 
 class TestSanitize(unittest.TestCase):
     def test_strips_newlines_and_nulls(self):
-        self.assertEqual(sanitize_minecraft_input("salut\n\r\x00 le monde"), "salut le monde")
+        self.assertEqual(sanitize_minecraft_input("hello\n\r\x00 world"), "hello world")
 
     def test_strips_mentions(self):
-        self.assertEqual(sanitize_minecraft_input("<@123456> coucou"), "@<123456> coucou")
+        self.assertEqual(sanitize_minecraft_input("<@123456> hi there"), "@<123456> hi there")
 
     def test_truncates_long_input(self):
         self.assertEqual(len(sanitize_minecraft_input("a" * 1000)), 500)
@@ -57,8 +57,8 @@ class TestSanitize(unittest.TestCase):
 
 class TestRCONClient(unittest.TestCase):
     def test_sanitize_command_injection(self):
-        # Les sauts de ligne ne doivent pas permettre d'injecter une 2e commande.
-        cleaned = sanitize_minecraft_input("truc\nsay X")
+        # Line breaks must not allow a second command to be injected.
+        cleaned = sanitize_minecraft_input("thing\nsay X")
         self.assertNotIn("\n", cleaned)
 
     def test_rcon_error_raises_when_not_connected(self):
@@ -125,7 +125,7 @@ class TestRCONExchange(unittest.IsolatedAsyncioTestCase):
     async def test_wrong_password_is_refused(self):
         async with _FakeServer() as server:
             self.configure(server, "nope")
-            with self.assertRaisesRegex(RuntimeError, "authentification"):
+            with self.assertRaisesRegex(RuntimeError, "authentication"):
                 await self.cog.send_to_minecraft(1, "hello")
 
     async def test_reconnects_after_a_server_restart(self):

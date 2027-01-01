@@ -115,7 +115,7 @@ class cmdleveling(commands.Cog):
                 except (discord.Forbidden, discord.HTTPException):
                     pass
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def rank(self, ctx, member: discord.Member = None):
@@ -149,9 +149,9 @@ class cmdleveling(commands.Cog):
         await ctx.send(embed=embed)
 
     @app_commands.command(name="rank")
-    @app_commands.describe(member="Le membre dont afficher le rang (vide = vous)")
+    @app_commands.describe(member="The member whose rank to show (empty = you)")
     async def rank_slash(self, interaction: discord.Interaction, member: discord.Member = None):
-        """Affiche le niveau et le rang XP d'un membre."""
+        """Show the level and XP rank of a member."""
         member = member or interaction.user
         xp = self.get_xp(member.id)
         level = level_from_xp(xp)
@@ -216,13 +216,13 @@ class cmdleveling(commands.Cog):
         ][:10]
         embed = discord.Embed(title="🏆 Leaderboard XP", color=discord.Color.gold())
         if not rows:
-            embed.description = "Aucune donnée XP."
+            embed.description = "No XP data."
         for i, row in enumerate(rows, start=1):
             member = ctx.guild.get_member(row["user_id"])
             if member:
                 embed.add_field(
                     name=f"{i}. {member.display_name}",
-                    value=f"Niveau {level_from_xp(row['xp'])} — {row['xp']} XP",
+                    value=f"Level {level_from_xp(row['xp'])} — {row['xp']} XP",
                     inline=False,
                 )
         await ctx.send(embed=embed)
@@ -236,7 +236,7 @@ class cmdleveling(commands.Cog):
 
     @commands.command()
     async def xpconfig(self, ctx, xp_per_message: int = None, cooldown_seconds: int = None):
-        """Configure l'XP par message et le cooldown (secondes). Sans argument : affiche la config."""
+        """Configure the XP per message and the cooldown (seconds). Without argument: shows the config."""
         if xp_per_message is not None and cooldown_seconds is not None:
             self.set_config(ctx.guild.id, xp_per_message=max(1, xp_per_message), cooldown_seconds=max(0, cooldown_seconds))
             await ctx.send(t(self.db, "xp_config_saved", ctx.guild.id, ctx.author.id))
@@ -256,13 +256,13 @@ class cmdleveling(commands.Cog):
 
     @commands.command()
     async def xpset(self, ctx, member: discord.Member, xp: int):
-        """Définit l'XP d'un membre (admin)."""
+        """Set the XP of a member (admin)."""
         self.db.execute(
             "INSERT INTO levels (user_id, xp) VALUES (?, ?) "
             "ON CONFLICT(user_id) DO UPDATE SET xp = excluded.xp",
             (member.id, max(0, xp)),
         )
-        await ctx.send(f"XP de {member.mention} défini sur **{max(0, xp)}**.")
+        await ctx.send(f"XP of {member.mention} set to **{max(0, xp)}**.")
 
 
 def setup(bot, db):

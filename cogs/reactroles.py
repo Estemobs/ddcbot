@@ -61,7 +61,7 @@ class cmdreactroles(commands.Cog):
 
     @commands.command()
     async def reactrole(self, ctx, message_link: str, emoji: str, role: discord.Role):
-        """Lie une réaction à un rôle sur un message. Lien du message + emoji + rôle."""
+        """Link a reaction to a role on a message. Message link + emoji + role."""
         parsed = parse_message_link(message_link)
         if parsed is None:
             await ctx.send(t(self.db, "reactrole_invalid_message", ctx.guild.id, ctx.author.id))
@@ -79,7 +79,7 @@ class cmdreactroles(commands.Cog):
         try:
             await message.add_reaction(emoji)
         except (discord.Forbidden, discord.HTTPException):
-            await ctx.send("❌ Impossible d'ajouter cette réaction : emoji inconnu ou permission manquante.")
+            await ctx.send("❌ Could not add this reaction: unknown emoji or missing permission.")
             return
         self.add_binding(ctx.guild.id, channel_id, message_id, emoji, role.id)
         await ctx.send(
@@ -96,7 +96,7 @@ class cmdreactroles(commands.Cog):
 
     @commands.command()
     async def reactrolerm(self, ctx, message_link: str, emoji: str):
-        """Retire une liaison réaction-rôle sur un message."""
+        """Remove a reaction-role link from a message."""
         parsed = parse_message_link(message_link)
         if parsed is None:
             await ctx.send(t(self.db, "reactrole_invalid_message", ctx.guild.id, ctx.author.id))
@@ -109,7 +109,7 @@ class cmdreactroles(commands.Cog):
 
     @commands.command()
     async def reactroles(self, ctx):
-        """Liste les reaction roles du serveur."""
+        """List the reaction roles of the server."""
         bindings = self.list_bindings(ctx.guild.id)
         if not bindings:
             await ctx.send(t(self.db, "reactrole_list_empty", ctx.guild.id, ctx.author.id))

@@ -1,20 +1,20 @@
-"""Moteur de jeux du casino : catalogue, tirages, inventaire, quetes, stats.
+"""Casino game engine: catalogue, draws, inventory, quests, stats.
 
-Volontairement sans dependance a discord.py : tout ce qui touche au hasard et
-aux regles est ici, testable a sec, et le cog ne garde que l'affichage et
-l'attribution des roles. Le dashboard web importe le meme module pour calculer
-les RTP sans dupliquer les formules.
+No dependency on discord.py, on purpose: everything about chance and rules is
+here and can be tested on its own, and the cog only keeps the display and the
+role assignment. The web dashboard imports the same module to compute the RTP
+without duplicating the formulas.
 
-Rien n'est code en dur : un jeu est une ligne de `casino_games` plus ses lots.
-Trois facons de tirer, qui couvrent box, machines, loto et de :
+Nothing is hard-coded: a game is a row of `casino_games` plus its prizes.
+Three ways to draw, which cover boxes, slot machines, lotto and dice:
 
-- ``weighted``   tirage pondere parmi les lots (box, machines)
-- ``dice_sum``   somme de N des, le gain est indexe sur la somme (loto or)
-- ``dice_guess`` le joueur parie une valeur, gain si le de tombe dessus
+- ``weighted``   weighted draw among the prizes (boxes, slot machines)
+- ``dice_sum``   sum of N dice, the prize depends on the sum (gold lotto)
+- ``dice_guess`` the player bets on a value and wins if the die lands on it
 
-Les jeux, quetes et objets portes par ``guild_id = 0`` sont ceux repris de
-l'ancien systeme, qui etait global : ils restent visibles depuis tous les
-serveurs, et un jeu du serveur portant le meme slug les masque.
+The games, quests and items with ``guild_id = 0`` come from the old system,
+which was global: they stay visible from every server, and a game of the
+server with the same slug hides them.
 """
 
 import json
@@ -23,30 +23,30 @@ import time
 
 from embed_utils import NAME_LIMIT
 
-# Types de recompense qu'un lot ou une quete peut donner.
+# Kinds of reward a prize or a quest can give.
 REWARD_KINDS = ("money", "role", "ticket", "item", "nothing")
 GAME_KINDS = ("weighted", "dice_sum", "dice_guess")
 
-# Conditions d'acces a un jeu. Une seule suffit ; le joueur emprunte la moins
-# couteuse de celles qu'il remplit.
-#   free   : libre
-#   role   : posseder un role, ne consomme rien
-#   ticket : consommer un ticket au nom du jeu
-#   price  : payer le prix du jeu
+# Access conditions of a game. One is enough; the player uses the cheapest
+# of those they meet.
+#   free   : open to everyone
+#   role   : own a role, uses nothing up
+#   ticket : use up a ticket in the name of the game
+#   price  : pay the price of the game
 ACCESS_KINDS = ("free", "role", "ticket", "price")
 
-# Ordre de resolution : du moins couteux au plus couteux pour le joueur.
+# Resolution order: from the cheapest to the most expensive for the player.
 ACCESS_PRIORITY = ("free", "role", "ticket", "price")
 
 LEGACY_GUILD = 0
 
 
 class CasinoError(Exception):
-    """Erreur de regle du jeu, destinee a etre montree au joueur."""
+    """Game rule error, meant to be shown to the player."""
 
 
 class Reward:
-    """Recompense tiree, avant application (l'attribution de role est au cog)."""
+    """Drawn reward, before it is applied (the cog assigns the role)."""
 
     __slots__ = ("kind", "value", "label")
 
@@ -57,7 +57,7 @@ class Reward:
 
     @property
     def money(self) -> float:
-        """Montant en pieces, 0 si la recompense n'est pas de l'argent."""
+        """Amount in coins, 0 if the reward is not money."""
         if self.kind != "money":
             return 0.0
         try:
@@ -76,14 +76,14 @@ class Reward:
             return f"ticket {self.value}"
         if self.kind == "item":
             return str(self.value)
-        return "rien"
+        return "nothing"
 
     def __repr__(self):
         return f"Reward({self.kind!r}, {self.value!r})"
 
 
 class Outcome:
-    """Resultat complet d'une partie."""
+    """Full result of a play."""
 
     __slots__ = ("reward", "detail", "roll")
 
@@ -101,7 +101,7 @@ class CasinoEngine:
     # ── Catalogue ────────────────────────────────────────────────────────────
 
     def list_games(self, guild_id: int, include_disabled: bool = False) -> list:
-        """Jeux du serveur, plus les jeux herites non masques par un slug local."""
+        """Games of the server, plus the inherited games not hidden by a local slug."""
         sql = (
             "SELECT * FROM casino_games WHERE guild_id IN (?, ?) "
             + ("" if include_disabled else "AND enabled = 1 ")
@@ -113,7 +113,7 @@ class CasinoEngine:
         for row in rows:
             game = dict(row)
             if game["slug"] in seen:
-                continue  # un jeu du serveur masque l'herite de meme slug
+                continue  # a game of the server hides the inherited one with the same slug
             seen.add(game["slug"])
             game["config"] = _load_json(game["config_json"])
             game["access"] = parse_access(game)
@@ -138,10 +138,10 @@ class CasinoEngine:
                     cooldown_seconds: int = 0, description: str = "",
                     config: dict = None, access: list = None) -> int:
         if kind not in GAME_KINDS:
-            raise CasinoError(f"Type de jeu inconnu : {kind}")
+            raise CasinoError(f"Unknown game type: {kind}")
         slug = normalize_slug(slug)
         if not slug:
-            raise CasinoError("Le nom du jeu ne peut pas etre vide.")
+            raise CasinoError("The game name cannot be empty.")
         self.db.execute(
             "INSERT INTO casino_games (guild_id, slug, display_name, kind, category, "
             "price, cooldown_seconds, description, config_json, access_json) "
@@ -170,7 +170,7 @@ class CasinoEngine:
                    "enabled", "description", "config_json", "slug", "access_json"}
         unknown = set(fields) - allowed
         if unknown:
-            raise CasinoError(f"Champs inconnus : {sorted(unknown)}")
+            raise CasinoError(f"Unknown fields: {sorted(unknown)}")
         for key in ("display_name", "category"):
             if key in fields:
                 fields[key] = (fields[key] or "")[:NAME_LIMIT]
@@ -184,7 +184,7 @@ class CasinoEngine:
         self.db.execute("DELETE FROM casino_lots WHERE game_id = ?", (game_id,))
         self.db.execute("DELETE FROM casino_games WHERE id = ?", (game_id,))
 
-    # ── Lots ─────────────────────────────────────────────────────────────────
+    # ── Prizes ─────────────────────────────────────────────────────────────────
 
     def list_lots(self, game_id: int) -> list:
         return [dict(r) for r in self.db.fetchall(
@@ -194,9 +194,9 @@ class CasinoEngine:
     def add_lot(self, game_id: int, reward_kind: str, reward_value, label: str = "",
                 weight: float = 1, outcome=None, position=None) -> int:
         if reward_kind not in REWARD_KINDS:
-            raise CasinoError(f"Type de lot inconnu : {reward_kind}")
+            raise CasinoError(f"Unknown prize type: {reward_kind}")
         if weight < 0:
-            raise CasinoError("Un poids ne peut pas etre negatif.")
+            raise CasinoError("A weight cannot be negative.")
         if position is None:
             row = self.db.fetchone(
                 "SELECT COALESCE(MAX(position), -1) + 1 AS p FROM casino_lots WHERE game_id = ?",
@@ -214,7 +214,7 @@ class CasinoEngine:
         allowed = {"reward_kind", "reward_value", "label", "weight", "outcome", "position"}
         unknown = set(fields) - allowed
         if unknown:
-            raise CasinoError(f"Champs inconnus : {sorted(unknown)}")
+            raise CasinoError(f"Unknown fields: {sorted(unknown)}")
         if not fields:
             return
         sets = ", ".join(f"{k} = ?" for k in fields)
@@ -230,10 +230,10 @@ class CasinoEngine:
     @staticmethod
     def resolve_access(game: dict, *, has_ticket: bool = False, role_ids=None,
                        balance: float = 0.0):
-        """Condition que le joueur peut emprunter, ou None s'il n'en remplit aucune.
+        """Condition the player can use, or None if they meet none.
 
-        Les conditions sont examinees de la moins couteuse a la plus couteuse :
-        inutile de bruler un ticket quand un role donne deja l'acces.
+        The conditions are checked from the cheapest to the most expensive:
+        no need to burn a ticket when a role already gives access.
         """
         options = game.get("access") or parse_access(game)
         role_ids = set(role_ids or [])
@@ -263,7 +263,7 @@ class CasinoEngine:
     def access_kinds(game: dict) -> set:
         return {option["kind"] for option in (game.get("access") or parse_access(game))}
 
-    # ── Cooldowns et compteurs ───────────────────────────────────────────────
+    # ── Cooldowns and counters ───────────────────────────────────────────────
 
     def last_play_at(self, guild_id: int, user_id: int, slug: str) -> float:
         row = self.db.fetchone(
@@ -274,7 +274,7 @@ class CasinoEngine:
         return row["t"] or 0.0
 
     def cooldown_remaining(self, guild_id: int, user_id: int, game: dict, now=None) -> float:
-        """Secondes restantes avant que le joueur puisse rejouer (0 si dispo)."""
+        """Seconds left before the player can play again (0 if ready)."""
         cooldown = game.get("cooldown_seconds") or 0
         if cooldown <= 0:
             return 0.0
@@ -284,7 +284,7 @@ class CasinoEngine:
 
     def play_count(self, guild_id: int, user_id: int, slug: str = None,
                    category: str = None) -> int:
-        """Nombre de parties d'un joueur, filtrable par jeu ou par categorie."""
+        """Number of plays of a player, can be filtered by game or category."""
         sql = "SELECT COUNT(*) AS c FROM casino_plays WHERE guild_id = ? AND user_id = ?"
         params = [guild_id, user_id]
         if slug:
@@ -312,10 +312,10 @@ class CasinoEngine:
              cost, payout, detail),
         )
 
-    # ── Tirages ──────────────────────────────────────────────────────────────
+    # ── Draws ──────────────────────────────────────────────────────────────
 
     def draw(self, game: dict, guess=None) -> Outcome:
-        """Joue un tour et renvoie le resultat, sans toucher au solde."""
+        """Play one round and return the result, without touching the balance."""
         kind = game.get("kind") or "weighted"
         if kind == "weighted":
             return self._draw_weighted(game)
@@ -323,12 +323,12 @@ class CasinoEngine:
             return self._draw_dice_sum(game)
         if kind == "dice_guess":
             return self._draw_dice_guess(game, guess)
-        raise CasinoError(f"Type de jeu inconnu : {kind}")
+        raise CasinoError(f"Unknown game type: {kind}")
 
     def _draw_weighted(self, game: dict) -> Outcome:
         lots = [lot for lot in self.list_lots(game["id"]) if lot["weight"] > 0]
         if not lots:
-            raise CasinoError("Ce jeu n'a aucun lot configure.")
+            raise CasinoError("This game has no prize configured.")
         weights = [lot["weight"] for lot in lots]
         lot = self.rng.choices(lots, weights=weights, k=1)[0]
         return Outcome(_lot_reward(lot), detail=lot["label"] or "")
@@ -338,7 +338,7 @@ class CasinoEngine:
         dice = int(config.get("dice", 2))
         faces = int(config.get("faces", 6))
         if dice < 1 or faces < 2:
-            raise CasinoError("Configuration de des invalide.")
+            raise CasinoError("Invalid dice configuration.")
         rolls = [self.rng.randint(1, faces) for _ in range(dice)]
         total = sum(rolls)
         lots = {lot["outcome"]: lot for lot in self.list_lots(game["id"])}
@@ -354,19 +354,19 @@ class CasinoEngine:
         win = float(config.get("win_amount", 0))
         lose = float(config.get("lose_amount", 0))
         if guess is None:
-            raise CasinoError(f"Choisissez un chiffre entre 1 et {faces}.")
+            raise CasinoError(f"Choose a number between 1 and {faces}.")
         try:
             guess = int(guess)
         except (TypeError, ValueError):
-            raise CasinoError(f"Choisissez un chiffre entre 1 et {faces}.") from None
+            raise CasinoError(f"Choose a number between 1 and {faces}.") from None
         if not 1 <= guess <= faces:
-            raise CasinoError(f"Choisissez un chiffre entre 1 et {faces}.")
+            raise CasinoError(f"Choose a number between 1 and {faces}.")
         roll = self.rng.randint(1, faces)
         if roll == guess:
-            return Outcome(Reward("money", str(win)), detail=f"de : {roll} (gagne)", roll=roll)
-        return Outcome(Reward("money", str(-lose)), detail=f"de : {roll} (perdu)", roll=roll)
+            return Outcome(Reward("money", str(win)), detail=f"die: {roll} (won)", roll=roll)
+        return Outcome(Reward("money", str(-lose)), detail=f"die: {roll} (lost)", roll=roll)
 
-    # ── Inventaire ───────────────────────────────────────────────────────────
+    # ── Inventory ───────────────────────────────────────────────────────────
 
     def add_item(self, guild_id: int, user_id: int, item_name: str,
                  item_kind: str = "ticket"):
@@ -384,7 +384,7 @@ class CasinoEngine:
         ) is not None
 
     def take_ticket(self, guild_id: int, user_id: int, slug: str) -> bool:
-        """Consomme un ticket d'ouverture. Les tickets herites passent en dernier."""
+        """Use up one opening ticket. The inherited tickets go last."""
         row = self.db.fetchone(
             "SELECT id FROM casino_inventory WHERE guild_id IN (?, ?) AND user_id = ? "
             "AND item_kind = 'ticket' AND item_name = ? ORDER BY guild_id DESC LIMIT 1",
@@ -411,7 +411,7 @@ class CasinoEngine:
         )
         return cur.rowcount
 
-    # ── Quetes et paliers ────────────────────────────────────────────────────
+    # ── Quests and tiers ────────────────────────────────────────────────────
 
     def list_quests(self, guild_id: int, include_disabled: bool = False) -> list:
         sql = (
@@ -425,11 +425,11 @@ class CasinoEngine:
                      reward_value, target_kind: str = "any", target_value: str = "",
                      description: str = "", repeatable: bool = False) -> int:
         if reward_kind not in REWARD_KINDS:
-            raise CasinoError(f"Type de recompense inconnu : {reward_kind}")
+            raise CasinoError(f"Unknown reward type: {reward_kind}")
         if target_kind not in ("any", "game", "category", "role"):
-            raise CasinoError(f"Cible de quete inconnue : {target_kind}")
+            raise CasinoError(f"Unknown quest target: {target_kind}")
         if goal < 1:
-            raise CasinoError("L'objectif doit valoir au moins 1.")
+            raise CasinoError("The goal must be at least 1.")
         name = name[:NAME_LIMIT]
         self.db.execute(
             "INSERT INTO casino_quests (guild_id, name, description, target_kind, "
@@ -453,7 +453,7 @@ class CasinoEngine:
 
     def quest_progress(self, guild_id: int, user_id: int, quest: dict,
                        role_ids=None) -> int:
-        """Avancement du joueur sur une quete, compte PAR JOUEUR."""
+        """Progress of the player on a quest, counted PER PLAYER."""
         target = quest["target_kind"]
         if target == "game":
             return self.play_count(guild_id, user_id, slug=quest["target_value"])
@@ -477,7 +477,7 @@ class CasinoEngine:
         return row["claimed_count"] if row else 0
 
     def claimable_quests(self, guild_id: int, user_id: int, role_ids=None) -> list:
-        """Quetes dont la recompense est due au joueur et pas encore versee."""
+        """Quests whose reward is due to the player and not paid yet."""
         due = []
         for quest in self.list_quests(guild_id):
             progress = self.quest_progress(guild_id, user_id, quest, role_ids)
@@ -499,10 +499,10 @@ class CasinoEngine:
             (quest_id, user_id, count, time.time()),
         )
 
-    # ── Presentation et effets ───────────────────────────────────────────────
+    # ── Presentation and effects ───────────────────────────────────────────────
 
     def get_style(self, guild_id: int) -> dict:
-        """Reglages d'affichage/animation du serveur, defauts si jamais configures."""
+        """Display/animation settings of the server, defaults if never configured."""
         self.db.execute(
             "INSERT OR IGNORE INTO casino_config (guild_id) VALUES (?)", (guild_id,)
         )
@@ -521,7 +521,7 @@ class CasinoEngine:
         }
         unknown = set(fields) - allowed
         if unknown:
-            raise CasinoError(f"Champs inconnus : {sorted(unknown)}")
+            raise CasinoError(f"Unknown fields: {sorted(unknown)}")
         if not fields:
             return
         sets = ", ".join(f"{k} = ?" for k in fields)
@@ -531,10 +531,10 @@ class CasinoEngine:
         )
 
     def animation_frames(self, style: dict, final: str = None) -> list:
-        """Images successives du defilement, la derniere etant le resultat.
+        """Successive frames of the spin, the last one being the result.
 
-        Le cog edite un seul message avec ces images : c'est ce qui donne
-        l'effet de rouleaux qui tournent sans spammer le salon.
+        The cog edits a single message with these frames: this gives the effect of
+        spinning reels without spamming the channel.
         """
         reels = style.get("reels") or ["🎰"]
         width = max(1, int(style.get("reel_width") or 3))
@@ -550,13 +550,13 @@ class CasinoEngine:
         threshold = style.get("jackpot_threshold") or 0
         return threshold > 0 and amount >= threshold
 
-    # ── Statistiques ─────────────────────────────────────────────────────────
+    # ── Statistics ─────────────────────────────────────────────────────────
 
     def expected_value(self, game: dict) -> float:
-        """Gain moyen theorique d'une partie, en pieces.
+        """Theoretical average win of a play, in coins.
 
-        Sert au game master a voir si un jeu est rentable pour la maison : un
-        gain moyen superieur au prix signifie que le jeu cree de la monnaie.
+        Lets the game master see if a game is profitable for the house: an average
+        win above the price means that the game creates money.
         """
         kind = game.get("kind") or "weighted"
         if kind == "dice_guess":
@@ -589,14 +589,14 @@ class CasinoEngine:
         return sum(lot["weight"] * _lot_reward(lot).money for lot in lots) / weights
 
     def theoretical_rtp(self, game: dict):
-        """Part de la mise revenant au joueur en moyenne. None si le jeu est gratuit."""
+        """Share of the bet that goes back to the player on average. None if the game is free."""
         price = game.get("price") or 0
         if price <= 0:
             return None
         return self.expected_value(game) / price
 
     def actual_stats(self, guild_id: int, slug: str = None) -> dict:
-        """Ce que le casino a reellement encaisse et verse."""
+        """What the casino really took in and paid out."""
         sql = ("SELECT COUNT(*) AS plays, COALESCE(SUM(cost), 0) AS cost, "
                "COALESCE(SUM(payout), 0) AS payout FROM casino_plays WHERE guild_id = ?")
         params = [guild_id]
@@ -615,7 +615,7 @@ class CasinoEngine:
         }
 
 
-# ── Utilitaires ──────────────────────────────────────────────────────────────
+# ── Helpers ──────────────────────────────────────────────────────────────
 
 def _load_json(raw):
     try:
@@ -630,7 +630,7 @@ def _lot_reward(lot: dict) -> Reward:
 
 
 def normalize_access(raw) -> list:
-    """Conditions d'acces normalisees. Ignore ce qui est invalide."""
+    """Normalised access conditions. Ignores what is invalid."""
     if raw is None:
         return []
     if isinstance(raw, list):
@@ -654,7 +654,7 @@ def normalize_access(raw) -> list:
         value = str(entry.get("value") or "").strip()
         if kind == "role":
             if not value.isdigit():
-                continue  # un role sans identifiant n'ouvre rien
+                continue  # a role without an id opens nothing
         else:
             value = ""
         key = (kind, value)
@@ -666,11 +666,11 @@ def normalize_access(raw) -> list:
 
 
 def parse_access(game: dict) -> list:
-    """Conditions d'un jeu, avec le repli historique si rien n'est defini.
+    """Conditions of a game, with the historical fallback if nothing is defined.
 
-    Sans condition explicite, un jeu reste payant s'il a un prix et libre
-    sinon : les jeux crees avant l'ajout des conditions ne changent pas de
-    comportement.
+    Without an explicit condition, a game stays paid if it has a price and free
+    otherwise: games created before the conditions existed do not change
+    behaviour.
     """
     options = normalize_access(game.get("access_json"))
     if options:
@@ -680,28 +680,28 @@ def parse_access(game: dict) -> list:
 
 
 def describe_access(game: dict, role_names: dict = None, currency: str = "") -> str:
-    """Phrase lisible decrivant comment acceder au jeu."""
+    """Readable sentence that describes how to access the game."""
     role_names = role_names or {}
     price = float(game.get("price") or 0)
     parts = []
     for option in (game.get("access") or parse_access(game)):
         kind = option["kind"]
         if kind == "free":
-            parts.append("libre")
+            parts.append("free")
         elif kind == "ticket":
             parts.append("🎟️ ticket")
         elif kind == "price":
-            parts.append(f"{price:,.0f}{currency}".replace(",", " ") if price else "gratuit")
+            parts.append(f"{price:,.0f}{currency}".replace(",", " ") if price else "free")
         elif kind == "role":
             parts.append("🛡️ " + (role_names.get(int(option["value"]), f"role {option['value']}")))
-    return " ou ".join(parts) if parts else "libre"
+    return " or ".join(parts) if parts else "free"
 
 
 def normalize_slug(name: str) -> str:
-    """Slug utilisable en commande : minuscules, espaces en tirets.
+    """Slug usable in a command: lowercase, spaces turned into dashes.
 
-    L'ancien systeme imposait `isalpha()`, ce qui interdisait chiffres, espaces
-    et tirets — donc « Box bois » ou « machine-saison-1 » etaient refuses.
+    The old system required `isalpha()`, which forbade digits, spaces and
+    dashes, so "Wood box" or "machine-season-1" were rejected.
     """
     slug = (name or "").strip().lower().replace(" ", "-").replace("_", "-")
     slug = "".join(c for c in slug if c.isalnum() or c == "-")
@@ -711,10 +711,10 @@ def normalize_slug(name: str) -> str:
 
 
 def dice_sum_distribution(dice: int, faces: int) -> dict:
-    """Probabilite de chaque somme pour `dice` des a `faces` faces.
+    """Probability of each sum for `dice` dice with `faces` faces.
 
-    La somme de plusieurs des n'est pas uniforme : c'est ce qui rend une grille
-    de gains type loto equilibree sans avoir a poser de poids a la main.
+    The sum of several dice is not uniform: this is what balances a lotto-like
+    prize table without having to set weights by hand.
     """
     distribution = {0: 1.0}
     for _ in range(max(1, dice)):
@@ -727,7 +727,7 @@ def dice_sum_distribution(dice: int, faces: int) -> dict:
 
 
 def format_duration(seconds: float) -> str:
-    """Duree lisible, pour les messages de cooldown."""
+    """Readable duration, for the cooldown messages."""
     seconds = int(max(0, seconds))
     if seconds < 60:
         return f"{seconds}s"
@@ -738,4 +738,4 @@ def format_duration(seconds: float) -> str:
     if hours < 24:
         return f"{hours}h" + (f" {minutes}min" if minutes else "")
     days, hours = divmod(hours, 24)
-    return f"{days}j" + (f" {hours}h" if hours else "")
+    return f"{days}d" + (f" {hours}h" if hours else "")

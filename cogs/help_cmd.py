@@ -28,7 +28,7 @@ class HelpView(View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
             await interaction.response.send_message(
-                "Seul l'auteur de la commande peut naviguer dans cette aide.",
+                "Only the author of the command can browse this help.",
                 ephemeral=True,
             )
             return False
@@ -47,14 +47,14 @@ class HelpView(View):
         for key in self.keys[start:start + SELECT_LIMIT]:
             cat = self.categories[key]
             label = f"{cat['emoji']} {cat['title']}".strip()
-            desc = f"{len(cat['commands'])} commande(s)"
+            desc = f"{len(cat['commands'])} command(s)"
             options.append(discord.SelectOption(label=label[:100], value=key, description=desc))
         return options
 
     def render(self):
         self.clear_items()
         select = Select(
-            placeholder="Choisissez une catégorie…",
+            placeholder="Pick a category…",
             options=self._select_options(),
             row=0,
         )
@@ -73,7 +73,7 @@ class HelpView(View):
             self.add_item(next_cat)
 
         if self.current is not None:
-            home = Button(label="🏠 Vue d'ensemble", style=discord.ButtonStyle.primary, row=2)
+            home = Button(label="🏠 Overview", style=discord.ButtonStyle.primary, row=2)
             home.callback = self._on_home
             self.add_item(home)
 
@@ -89,7 +89,7 @@ class HelpView(View):
                 next_cmd.disabled = (self.cmd_page + 1) * COMMANDS_PER_PAGE >= len(cmds)
                 self.add_item(next_cmd)
 
-        close = Button(label="🗑 Fermer", style=discord.ButtonStyle.danger, row=3)
+        close = Button(label="🗑 Close", style=discord.ButtonStyle.danger, row=3)
         close.callback = self._on_close
         self.add_item(close)
 
@@ -97,10 +97,10 @@ class HelpView(View):
         start = self.cat_page * CATEGORIES_PER_PAGE
         page_keys = self.keys[start:start + CATEGORIES_PER_PAGE]
         embed = discord.Embed(
-            title="📖 Aide de DDCBot",
+            title="📖 DDCBot help",
             description=(
-                f"Sélectionnez une catégorie ci-dessous pour découvrir ses commandes.\n"
-                f"Préfixe : **`{self.prefix}`**"
+                f"Select a category below to see its commands.\n"
+                f"Prefix: **`{self.prefix}`**"
             ),
             color=0x5865F2,
         )
@@ -109,16 +109,16 @@ class HelpView(View):
             cmds = ", ".join(f"`{self.prefix}{s.split()[0].strip('`')}`" for s, _ in cat["commands"])
             embed.add_field(
                 name=f"{cat['emoji']} {cat['title']}",
-                value=cmds or "(aucune)",
+                value=cmds or "(none)",
                 inline=True,
             )
         pages = (len(self.keys) + CATEGORIES_PER_PAGE - 1) // CATEGORIES_PER_PAGE
         if pages > 1:
             embed.set_footer(
-                text=f"Page {self.cat_page + 1}/{pages} · {len(self.keys)} catégories · Commit {BOT_VERSION}"
+                text=f"Page {self.cat_page + 1}/{pages} · {len(self.keys)} categories · Commit {BOT_VERSION}"
             )
         else:
-            embed.set_footer(text=f"{len(self.keys)} catégories · Commit {BOT_VERSION}")
+            embed.set_footer(text=f"{len(self.keys)} categories · Commit {BOT_VERSION}")
         return embed
 
     def _category_embed(self, key: str):
@@ -127,7 +127,7 @@ class HelpView(View):
         page_cmds = cat["commands"][start:start + COMMANDS_PER_PAGE]
         embed = discord.Embed(
             title=f"{cat['emoji']} {cat['title']}",
-            description=f"Commandes de la catégorie **{cat['title']}** — préfixe `{self.prefix}`.",
+            description=f"Commands of the **{cat['title']}** category — prefix `{self.prefix}`.",
             color=0x5865F2,
         )
         for syntax, desc in page_cmds:
@@ -135,10 +135,10 @@ class HelpView(View):
         total_pages = (len(cat["commands"]) + COMMANDS_PER_PAGE - 1) // COMMANDS_PER_PAGE
         if total_pages > 1:
             embed.set_footer(
-                text=f"Page {self.cmd_page + 1}/{total_pages} · {len(cat['commands'])} commandes · Commit {BOT_VERSION}"
+                text=f"Page {self.cmd_page + 1}/{total_pages} · {len(cat['commands'])} commands · Commit {BOT_VERSION}"
             )
         else:
-            embed.set_footer(text=f"{len(cat['commands'])} commandes · Commit {BOT_VERSION}")
+            embed.set_footer(text=f"{len(cat['commands'])} commands · Commit {BOT_VERSION}")
         return embed
 
     async def _refresh(self, interaction: discord.Interaction):
@@ -195,36 +195,36 @@ class cmdhelp(commands.Cog):
 
     def _build_categories(self):
         META = {
-                'moderation': {'emoji': '🔨', 'title': 'Modération'},
-                'utility': {'emoji': '🛠️', 'title': 'Utilité'},
-                'utilite': {'emoji': '🛠️', 'title': 'Utilité'},
-                'economie': {'emoji': '💰', 'title': 'Économie'},
-                'eco': {'emoji': '💶', 'title': 'Économie'},
-                'travail': {'emoji': '💼', 'title': 'Travail'},
-                'work': {'emoji': '💼', 'title': 'Travail'},
-                'revenus': {'emoji': '📈', 'title': 'Revenus passifs'},
-                'income': {'emoji': '📈', 'title': 'Revenus passifs'},
-                'jeux': {'emoji': '🎮', 'title': 'Jeux'},
-                'jeu': {'emoji': '🎮', 'title': 'Jeux'},
+                'moderation': {'emoji': '🔨', 'title': 'Moderation'},
+                'utility': {'emoji': '🛠️', 'title': 'Utility'},
+                'utilite': {'emoji': '🛠️', 'title': 'Utility'},
+                'economie': {'emoji': '💰', 'title': 'Economy'},
+                'eco': {'emoji': '💶', 'title': 'Economy'},
+                'travail': {'emoji': '💼', 'title': 'Work'},
+                'work': {'emoji': '💼', 'title': 'Work'},
+                'revenus': {'emoji': '📈', 'title': 'Passive income'},
+                'income': {'emoji': '📈', 'title': 'Passive income'},
+                'jeux': {'emoji': '🎮', 'title': 'Games'},
+                'jeu': {'emoji': '🎮', 'title': 'Games'},
                 'giveaway': {'emoji': '🎁', 'title': 'Giveaway'},
                 'anim': {'emoji': '🎁', 'title': 'Giveaway'},
                 'animations': {'emoji': '🎁', 'title': 'Giveaway'},
-                'notifications': {'emoji': '📺', 'title': 'Notifications séries'},
-                'rss': {'emoji': '📺', 'title': 'Notifications séries'},
-                'notifrss': {'emoji': '📺', 'title': 'Notifications séries'},
-                'ai': {'emoji': '🤖', 'title': 'Assistant IA'},
-                'ai_assistant': {'emoji': '🤖', 'title': 'Assistant IA'},
-                'ai_moderation': {'emoji': '🛡️', 'title': 'Modération IA'},
+                'notifications': {'emoji': '📺', 'title': 'Show notifications'},
+                'rss': {'emoji': '📺', 'title': 'Show notifications'},
+                'notifrss': {'emoji': '📺', 'title': 'Show notifications'},
+                'ai': {'emoji': '🤖', 'title': 'AI assistant'},
+                'ai_assistant': {'emoji': '🤖', 'title': 'AI assistant'},
+                'ai_moderation': {'emoji': '🛡️', 'title': 'AI moderation'},
                 'logs': {'emoji': '📝', 'title': 'Logs'},
                 'logs_cmd': {'emoji': '📝', 'title': 'Logs'},
                 'diagnostics': {'emoji': '🔍', 'title': 'Diagnostics'},
                 'notes': {'emoji': '🗒️', 'title': 'Notes'},
                 'changelog': {'emoji': '📰', 'title': 'Changelog'},
-                'leveling': {'emoji': '⭐', 'title': 'Niveaux & XP'},
-                'reactroles': {'emoji': '🎭', 'title': 'Rôles réactions'},
-                'guild_settings': {'emoji': '⚙️', 'title': 'Paramètres du serveur'},
+                'leveling': {'emoji': '⭐', 'title': 'Levels & XP'},
+                'reactroles': {'emoji': '🎭', 'title': 'Reaction roles'},
+                'guild_settings': {'emoji': '⚙️', 'title': 'Server settings'},
                 'automod': {'emoji': '🚫', 'title': 'Anti-spam'},
-                'translation': {'emoji': '🌍', 'title': 'Traduction'},
+                'translation': {'emoji': '🌍', 'title': 'Translation'},
                 'minecraft': {'emoji': '⛏️', 'title': 'Minecraft'},
                 'invitations': {'emoji': '✉️', 'title': 'Invitations'},
                 'steam': {'emoji': '🎮', 'title': 'Steam'},
@@ -233,20 +233,20 @@ class cmdhelp(commands.Cog):
                 'lockdown': {'emoji': '🔒', 'title': 'Lockdown'},
                 'plugins': {'emoji': '🧩', 'title': 'Plugins'},
                 'plugins_cmd': {'emoji': '🧩', 'title': 'Plugins'},
-                'boutique': {'emoji': '🛒', 'title': 'Boutique'},
-                'birthdays': {'emoji': '🎂', 'title': 'Anniversaires'},
-                'tempvoice': {'emoji': '🎙️', 'title': 'Vocaux temporaires'},
-                'statschannels': {'emoji': '📊', 'title': 'Salons de statistiques'},
-                'socialalerts': {'emoji': '🔔', 'title': 'Alertes sociales'},
-                'embeds': {'emoji': '🗒️', 'title': 'Embeds & émojis'},
-                'achievements': {'emoji': '🏅', 'title': 'Succès & automatisations'},
+                'boutique': {'emoji': '🛒', 'title': 'Shop'},
+                'birthdays': {'emoji': '🎂', 'title': 'Birthdays'},
+                'tempvoice': {'emoji': '🎙️', 'title': 'Temporary voice'},
+                'statschannels': {'emoji': '📊', 'title': 'Statistics channels'},
+                'socialalerts': {'emoji': '🔔', 'title': 'Social alerts'},
+                'embeds': {'emoji': '🗒️', 'title': 'Embeds & emojis'},
+                'achievements': {'emoji': '🏅', 'title': 'Achievements & automations'},
                 'starboard': {'emoji': '🌟', 'title': 'Starboard'},
-                'poll': {'emoji': '🗳️', 'title': 'Sondages'},
-                'custom': {'emoji': '✏️', 'title': 'Commandes personnalisées'},
+                'poll': {'emoji': '🗳️', 'title': 'Polls'},
+                'custom': {'emoji': '✏️', 'title': 'Custom commands'},
                 'twitch': {'emoji': '🟣', 'title': 'Twitch'},
-                'i18n': {'emoji': '🌍', 'title': 'Traduction'},
-                'autres': {'emoji': '📦', 'title': 'Autres'},
-                'misc': {'emoji': '📦', 'title': 'Autres'},
+                'i18n': {'emoji': '🌍', 'title': 'Translation'},
+                'autres': {'emoji': '📦', 'title': 'Other'},
+                'misc': {'emoji': '📦', 'title': 'Other'},
             }
 
         categories = {}
@@ -276,7 +276,7 @@ class cmdhelp(commands.Cog):
         orphan_cmds = [cmd for cmd in self.bot.commands if not cmd.cog_name and not cmd.hidden]
         if orphan_cmds:
             cmds_list = [(f"{cmd.name} {cmd.signature}".strip(), cmd.help or "") for cmd in orphan_cmds]
-            categories['autres'] = {'emoji': '📦', 'title': 'Autres', 'commands': cmds_list}
+            categories['autres'] = {'emoji': '📦', 'title': 'Other', 'commands': cmds_list}
 
         return categories
 
@@ -291,7 +291,7 @@ class cmdhelp(commands.Cog):
 
     @commands.command(name="help")
     async def help_command(self, ctx, *, categorie: str = None):
-        """Affiche la liste des commandes disponibles."""
+        """Show the list of the available commands."""
 
         prefix = ","
         self.categories = self._build_categories()
@@ -300,7 +300,7 @@ class cmdhelp(commands.Cog):
             key = self._resolve_key(categorie)
             if key is None:
                 valid = ", ".join(f"`{k}`" for k in self.categories.keys())
-                await ctx.send(f"❌ Catégorie inconnue. Catégories disponibles : {valid}")
+                await ctx.send(f"❌ Unknown category. Available categories: {valid}")
                 return
             view = HelpView(self.categories, prefix, ctx.author.id, initial_key=key)
             embed = view._category_embed(key)

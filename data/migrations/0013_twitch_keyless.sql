@@ -1,13 +1,13 @@
--- Twitch sans cle d'API.
+-- Twitch without an API key.
 --
--- L'ancienne version exigeait un client_id et un client_secret Twitch par
--- serveur (api.twitch.tv + id.twitch.tv/oauth2). Le cog passe desormais par le
--- endpoint GraphQL public du site twitch.tv, qui ne demande ni compte ni cle.
--- Les colonnes client_id / client_secret / access_token / refresh_token restent
--- en base pour ne pas casser les installations existantes, mais ne sont plus lues.
+-- The old version required a Twitch client_id and client_secret per server
+-- (api.twitch.tv + id.twitch.tv/oauth2). The cog now uses the public GraphQL
+-- endpoint of the twitch.tv website, which needs neither an account nor a key.
+-- The client_id / client_secret / access_token / refresh_token columns stay in
+-- the database to avoid breaking existing installs, but are no longer read.
 
--- Chaines suivies. twitch_notifications melangeait la liste des chaines et le
--- journal des annonces, ce qui recreait une ligne a chaque passage de boucle.
+-- Followed channels. twitch_notifications mixed the list of channels and the log
+-- of the announcements, which recreated a row at each pass of the loop.
 CREATE TABLE IF NOT EXISTS twitch_watch (
     guild_id INTEGER NOT NULL,
     user_login TEXT NOT NULL,
@@ -16,11 +16,11 @@ CREATE TABLE IF NOT EXISTS twitch_watch (
     PRIMARY KEY (guild_id, user_login)
 );
 
--- Reprise des chaines deja suivies.
+-- Taking over the channels already followed.
 INSERT OR IGNORE INTO twitch_watch (guild_id, user_login, added_by)
 SELECT DISTINCT guild_id, LOWER(user_login), user_id FROM twitch_notifications
 WHERE user_login IS NOT NULL AND user_login <> '';
 
--- Identifiant du direct deja annonce : evite de re-annoncer le meme stream a
--- chaque tour de boucle.
+-- Id of the stream already announced: avoids announcing the same stream again at
+-- each turn of the loop.
 ALTER TABLE twitch_notifications ADD COLUMN stream_id TEXT;

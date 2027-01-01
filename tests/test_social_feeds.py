@@ -13,7 +13,7 @@ from social_feeds import (
     parse_atom, parse_feed, parse_kick, parse_rss,
 )
 
-# Extraits reels, tronques : YouTube et Reddit servent tous deux de l'Atom.
+# Real extracts, truncated: YouTube and Reddit both serve Atom.
 YOUTUBE_ATOM = """<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015"
       xmlns:media="http://search.yahoo.com/mrss/"
@@ -33,7 +33,7 @@ YOUTUBE_ATOM = """<?xml version="1.0" encoding="UTF-8"?>
   <entry>
     <id>yt:video:AAAAAAAAAAA</id>
     <yt:videoId>AAAAAAAAAAA</yt:videoId>
-    <title>Video precedente</title>
+    <title>Previous video</title>
     <link rel="alternate" href="https://www.youtube.com/watch?v=AAAAAAAAAAA"/>
     <author><name>MrBeast</name></author>
     <published>2026-08-16T16:00:04+00:00</published>
@@ -43,12 +43,12 @@ YOUTUBE_ATOM = """<?xml version="1.0" encoding="UTF-8"?>
 
 REDDIT_ATOM = """<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
-  <title>Nouveautes de r/france</title>
+  <title>News from r/france</title>
   <entry>
     <id>t3_1abcdef</id>
-    <title>Un titre de post</title>
-    <link href="https://www.reddit.com/r/france/comments/1abcdef/un_titre/"/>
-    <author><name>/u/quelquun</name></author>
+    <title>A post title</title>
+    <link href="https://www.reddit.com/r/france/comments/1abcdef/a_title/"/>
+    <author><name>/u/someone</name></author>
     <updated>2026-08-31T10:00:00+00:00</updated>
   </entry>
 </feed>
@@ -67,7 +67,7 @@ PODCAST_RSS = """<?xml version="1.0" encoding="UTF-8"?>
     </item>
     <item>
       <guid>prx_7056_aaaa</guid>
-      <title>178: Un autre</title>
+      <title>178: Another one</title>
       <link>https://darknetdiaries.com/episode/178/</link>
       <pubDate>Tue, 01 Jul 2026 07:00:00 -0000</pubDate>
     </item>
@@ -92,7 +92,7 @@ class TestFeedUrls(unittest.TestCase):
         )
 
     def test_reddit_uses_rss_not_json(self):
-        """Le .json de Reddit renvoie 403 depuis un hebergeur, le flux RSS non."""
+        """Reddit's .json returns 403 from a hosting provider, the RSS feed does not."""
         url = feed_url("reddit", "france")
         self.assertIn("/r/france/new.rss", url)
         self.assertNotIn(".json", url)
@@ -104,7 +104,7 @@ class TestFeedUrls(unittest.TestCase):
         self.assertEqual(feed_url("kick", "XQc"), "https://kick.com/api/v2/channels/xqc")
 
     def test_rss_is_passed_through(self):
-        self.assertEqual(feed_url("rss", "https://exemple/flux.xml"), "https://exemple/flux.xml")
+        self.assertEqual(feed_url("rss", "https://example/feed.xml"), "https://example/feed.xml")
 
 
 class TestYoutubeChannelId(unittest.TestCase):
@@ -119,7 +119,7 @@ class TestYoutubeChannelId(unittest.TestCase):
         self.assertEqual(extract_youtube_channel_id(page), "UCX6OQ3DkcsbYNE6H8uQQuVA")
 
     def test_recommended_channels_do_not_win(self):
-        """"channelId" apparait aussi pour les videos recommandees, souvent avant."""
+        """"channelId" also appears for recommended videos, often earlier."""
         page = ('{"channelId":"UCAiLfjNXkNv24uhpzUgPa6A"}'
                 '...channel_id=UCX6OQ3DkcsbYNE6H8uQQuVA')
         self.assertEqual(extract_youtube_channel_id(page), "UCX6OQ3DkcsbYNE6H8uQQuVA")
@@ -131,7 +131,7 @@ class TestYoutubeChannelId(unittest.TestCase):
         )
 
     def test_no_id_found(self):
-        self.assertIsNone(extract_youtube_channel_id("page sans identifiant"))
+        self.assertIsNone(extract_youtube_channel_id("page without an identifier"))
         self.assertIsNone(extract_youtube_channel_id(""))
         self.assertIsNone(extract_youtube_channel_id(None))
 
@@ -151,7 +151,7 @@ class TestAtom(unittest.TestCase):
         items = parse_atom(REDDIT_ATOM)
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0].uid, "t3_1abcdef")
-        self.assertEqual(items[0].title, "Un titre de post")
+        self.assertEqual(items[0].title, "A post title")
         self.assertIn("reddit.com", items[0].url)
 
     def test_entries_are_most_recent_first(self):
@@ -177,7 +177,7 @@ class TestParseFeedDispatch(unittest.TestCase):
         self.assertEqual(len(parse_feed(PODCAST_RSS)), 2)
 
     def test_garbage_yields_no_items(self):
-        for body in ("", "pas du xml", "<html><body>404</body></html>"):
+        for body in ("", "not xml", "<html><body>404</body></html>"):
             with self.subTest(body=body[:12]):
                 self.assertEqual(parse_feed(body), [])
 
@@ -201,12 +201,12 @@ class TestKick(unittest.TestCase):
 
     def test_garbage_yields_none(self):
         self.assertIsNone(parse_kick(None))
-        self.assertIsNone(parse_kick("pas un dict"))
+        self.assertIsNone(parse_kick("not a dict"))
         self.assertIsNone(parse_kick({}))
 
 
 class TestNewItems(unittest.TestCase):
-    """Ce qui evite d'inonder un salon a l'ajout d'une source."""
+    """This is what avoids flooding a channel when a source is added."""
 
     def setUp(self):
         self.items = parse_atom(YOUTUBE_ATOM)
@@ -230,9 +230,9 @@ class TestNewItems(unittest.TestCase):
         self.assertEqual(len(new_items(items, "19", limit=3)), 3)
 
     def test_unknown_marker_is_capped_too(self):
-        """Marqueur disparu du flux : on ne rejoue pas tout l'historique."""
+        """Marker gone from the feed: do not replay the whole history."""
         items = [FeedItem(str(i)) for i in range(20)]
-        self.assertEqual(len(new_items(items, "inconnu")), 3)
+        self.assertEqual(len(new_items(items, "unknown")), 3)
 
     def test_empty_feed(self):
         self.assertEqual(new_items([], "a"), [])
@@ -242,7 +242,7 @@ class TestKinds(unittest.TestCase):
     def test_all_kinds_have_a_url_builder(self):
         for kind in KINDS:
             with self.subTest(kind=kind):
-                self.assertTrue(feed_url(kind, "cible"))
+                self.assertTrue(feed_url(kind, "target"))
 
 
 if __name__ == "__main__":
@@ -250,7 +250,7 @@ if __name__ == "__main__":
 
 
 class TestFeedSecurity(unittest.TestCase):
-    def test_entites_xml_refusees(self):
+    def test_xml_entities_are_refused(self):
         bomb = ('<?xml version="1.0"?><!DOCTYPE rss [<!ENTITY a "aaaaaaaaaa">'
                 '<!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;">]>'
                 '<rss><channel><item><title>&b;</title><guid>1</guid></item></channel></rss>')

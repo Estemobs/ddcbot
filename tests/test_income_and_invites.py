@@ -27,8 +27,8 @@ def _invites_cog():
 
 
 class TestRoleIncomeIsPerPlayer(unittest.TestCase):
-    """Le cooldown vivait sur role_income.last_collect, donc partage par le role :
-    le premier joueur a collecter bloquait tous les autres porteurs pendant 24h."""
+    """The cooldown lived on role_income.last_collect, so it was shared by the role:
+    the first player to collect blocked every other holder for 24 hours."""
 
     def setUp(self):
         self.cog = _income_cog()
@@ -59,7 +59,7 @@ class TestRoleIncomeIsPerPlayer(unittest.TestCase):
         self.assertAlmostEqual(self.cog.get_user_last_collect(ROLE, PLAYER), now + 10)
 
     def test_migrated_marker_applies_to_players_without_state(self):
-        """La migration pose un repere (user_id 0) pour eviter un double versement."""
+        """The migration sets a marker (user_id 0) to avoid a double payout."""
         self.cog.db.execute(
             "INSERT OR REPLACE INTO role_income_state (role_id, user_id, last_collect) "
             "VALUES (?, 0, ?)",

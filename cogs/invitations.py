@@ -1,14 +1,14 @@
-"""Suivi des invitations Discord (intègre ProjetsDivers/invitation.py).
+"""Tracking of Discord invitations (integrates ProjetsDivers/invitation.py).
 
-Compte les membres qui rejoignent/partent et associe chaque arrivée à
-l'invitation utilisée (via la comparaison des `guild.invites`). La persistance
-se fait en SQLite (table `invites`, par serveur et par utilisateur) : les
-compteurs ne sont plus volatils comme dans le prototype original.
+Counts the members who join/leave and links each arrival to the invitation used
+(by comparing `guild.invites`). The data is kept in SQLite (`invites` table, per
+server and per user): the counters are no longer volatile as they were in the
+original prototype.
 
-Commandes :
-  ,invitations [membre] — nombre d'invitations d'un membre (ou total serveur)
-  ,topinvitations [n]   — classement des meilleurs invitateurs
-  ,invleft <membre>     — marque un invité comme ayant quitté le serveur
+Commands:
+  ,invitations [member] — number of invitations of a member (or server total)
+  ,topinvitations [n]   — ranking of the best inviters
+  ,invleft <member>     — marks a guest as having left the server
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def _has_expired(invite) -> bool:
 
 
 class cmdinvitations(commands.Cog):
-    """Cog de suivi des invitations."""
+    """Invitation tracking cog."""
 
     def __init__(self, bot, db):
         self.bot = bot
@@ -51,7 +51,7 @@ class cmdinvitations(commands.Cog):
         # Those deleted lately. guild -> code -> (invite, time)
         self._used_up: dict[int, dict[str, tuple[discord.Invite, float]]] = {}
 
-    # --- accès données ---
+    # --- data access ---
 
     def get_stats(self, guild_id: int, user_id: int) -> dict:
         row = self.db.fetchone(
@@ -86,7 +86,7 @@ class cmdinvitations(commands.Cog):
         )
         return [(row["user_id"], {"invited": row["invited"], "left": row["left"]}) for row in rows]
 
-    # --- paliers de recompense ---
+    # --- reward tiers ---
 
     def list_rewards(self, guild_id: int) -> list:
         rows = self.db.fetchall(
@@ -110,7 +110,7 @@ class cmdinvitations(commands.Cog):
         return bool(cur.rowcount)
 
     def pending_rewards(self, guild_id: int, user_id: int, invited: int) -> list:
-        """Paliers atteints et pas encore verses a ce joueur."""
+        """Tiers reached and not paid yet to this player."""
         claimed = {
             row["threshold"] for row in self.db.fetchall(
                 "SELECT threshold FROM invite_reward_claims WHERE guild_id = ? AND user_id = ?",
@@ -124,7 +124,7 @@ class cmdinvitations(commands.Cog):
         ]
 
     def grant_invite_rewards(self, guild_id: int, user_id: int, invited: int) -> float:
-        """Verse les paliers dus et renvoie le total credite."""
+        """Pay the tiers due and return the total credited."""
         total = 0.0
         for threshold, amount in self.pending_rewards(guild_id, user_id, invited):
             self.db.execute(
@@ -138,13 +138,13 @@ class cmdinvitations(commands.Cog):
                 (guild_id, user_id, threshold),
             )
             self.db.log_transaction(
-                guild_id, user_id, amount, "invite", f"palier {threshold} invitation(s)"
+                guild_id, user_id, amount, "invite", f"tier {threshold} invitation(s)"
             )
             total += amount
         return total
 
     def remember_member(self, guild_id: int, user_id: int) -> bool:
-        """Note la venue d'un membre ; True si c'est la premiere."""
+        """Record the arrival of a member; True if it is the first one."""
         cur = self.db.execute(
             "INSERT OR IGNORE INTO known_members (guild_id, user_id) VALUES (?, ?)",
             (guild_id, user_id),
@@ -179,7 +179,7 @@ class cmdinvitations(commands.Cog):
             return None
         return used_up.popitem()[1][0]
 
-    # --- événements ---
+    # --- events ---
 
     @commands.Cog.listener()
     async def on_ready(self):
@@ -225,8 +225,8 @@ class cmdinvitations(commands.Cog):
         if channel is not None:
             try:
                 await channel.send(
-                    f"🎉 {inviter.mention} atteint **{stats['invited']}** invitation(s) "
-                    f"et reçoit **{total:.0f}** pièces !"
+                    f"🎉 {inviter.mention} reached **{stats['invited']}** invitation(s) "
+                    f"and receives **{total:.0f}** coins!"
                 )
             except (discord.Forbidden, discord.HTTPException):
                 pass
@@ -234,29 +234,29 @@ class cmdinvitations(commands.Cog):
     @commands.command()
     async def inviterewards(self, ctx, action: str = "list", threshold: int = None,
                             amount: float = None):
-        """,inviterewards list | set <invitations> <montant> | remove <invitations>"""
+        """,inviterewards list | set <invitations> <amount> | remove <invitations>"""
         action = action.lower()
         if action == "set" and threshold is not None and amount is not None:
             self.set_reward(ctx.guild.id, threshold, amount)
-            await ctx.send(f"✅ Palier **{threshold} invitation(s)** → **{amount:.0f}** pièces.")
+            await ctx.send(f"✅ Tier **{threshold} invitation(s)** → **{amount:.0f}** coins.")
             return
         if action == "remove" and threshold is not None:
             if self.remove_reward(ctx.guild.id, threshold):
-                await ctx.send(f"✅ Palier **{threshold}** supprimé.")
+                await ctx.send(f"✅ Tier **{threshold}** deleted.")
             else:
-                await ctx.send("❌ Ce palier n'existe pas.")
+                await ctx.send("❌ This tier does not exist.")
             return
 
         rewards = self.list_rewards(ctx.guild.id)
         if not rewards:
             await ctx.send(
-                "Aucun palier configuré. Exemple : `,inviterewards set 5 500` "
-                "(5 invitations → 500 pièces)."
+                "No tier configured. Example: `,inviterewards set 5 500` "
+                "(5 invitations → 500 coins)."
             )
             return
         lines = "\n".join(f"↦ {t} = {a:.0f}" for t, a in rewards)
         await ctx.send(embed=discord.Embed(
-            title="Récompenses d'invitation", description=lines,
+            title="Invitation rewards", description=lines,
             color=discord.Color.blurple(),
         ))
 
@@ -278,11 +278,11 @@ class cmdinvitations(commands.Cog):
                     known, time.monotonic()
                 )
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def invitations(self, ctx, member: discord.Member = None):
-        """Affiche le nombre d'invitations d'un membre (ou le total du serveur)."""
+        """Show the number of invitations of a member (or the server total)."""
         if member is None:
             rows = self.db.fetchall(
                 "SELECT COALESCE(SUM(invited), 0) AS total, COALESCE(SUM(left), 0) AS lefts "
@@ -339,7 +339,7 @@ class cmdinvitations(commands.Cog):
 
     @commands.command()
     async def topinvitations(self, ctx, n: int = 5):
-        """Classement des meilleurs invitateurs du serveur."""
+        """Ranking of the best inviters of the server."""
         n = max(1, min(n, 20))
         top = self.top_inviters(ctx.guild.id, n)
         if not top:
@@ -359,7 +359,7 @@ class cmdinvitations(commands.Cog):
 
     @commands.command()
     async def invleft(self, ctx, member: discord.Member):
-        """Marque un invité comme ayant quitté le serveur (admin)."""
+        """Mark a guest as having left the server (admin)."""
         self.add_left(ctx.guild.id, member.id)
         await ctx.send(
             t(self.db, "inv_marked_left", ctx.guild.id, ctx.author.id, member=member.mention)

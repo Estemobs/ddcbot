@@ -8,7 +8,7 @@ def emoji_key(emoji) -> str:
     """What identifies an emoji, whatever the way it is written.
 
     A server can rename a custom emoji: only its id is stable. A standard one
-    may or may not carry the variation selector (« ❤ » and « ❤️ »).
+    may or may not carry the variation selector ("❤" and "❤️").
     """
     text = str(emoji).strip()
     custom = _CUSTOM.fullmatch(text)

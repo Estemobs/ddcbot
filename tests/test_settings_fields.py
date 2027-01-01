@@ -13,7 +13,7 @@ from settings_fields import (
 
 
 class TestBooleans(unittest.TestCase):
-    """Les gens tapent `on`, `oui`, `1`… : tout doit passer."""
+    """People type `on`, `oui`, `1`…: everything must be accepted."""
 
     def test_true_words(self):
         for word in ("1", "on", "oui", "yes", "true", "ACTIF", "Activer"):
@@ -26,14 +26,14 @@ class TestBooleans(unittest.TestCase):
                 self.assertEqual(parse_bool(word), 0)
 
     def test_anything_else_is_refused(self):
-        for word in ("peut-etre", "", "2", None):
+        for word in ("maybe", "", "2", None):
             with self.subTest(word=word):
                 with self.assertRaises(FieldError):
                     parse_bool(word)
 
 
 class TestDiscordIds(unittest.TestCase):
-    """On accepte ce qu'un utilisateur colle depuis Discord."""
+    """Accept whatever a user pastes from Discord."""
 
     def test_mentions_are_accepted(self):
         for raw in ("<@&123456>", "<#123456>", "<@123456>", "<@!123456>", "123456"):
@@ -46,7 +46,7 @@ class TestDiscordIds(unittest.TestCase):
                 self.assertIsNone(parse_id(raw))
 
     def test_garbage_is_refused(self):
-        for raw in ("abc", "#salon", "12a"):
+        for raw in ("abc", "#channel", "12a"):
             with self.subTest(raw=raw):
                 with self.assertRaises(FieldError):
                     parse_id(raw)
@@ -81,7 +81,7 @@ class TestNumbers(unittest.TestCase):
 
     def test_not_a_number(self):
         with self.assertRaises(FieldError):
-            parse_value(self.bounded, "beaucoup")
+            parse_value(self.bounded, "a lot")
 
     def test_comma_is_accepted_as_a_decimal_separator(self):
         self.assertEqual(parse_value(Field("float", "x"), "2,5"), 2.5)
@@ -99,32 +99,32 @@ class TestChoices(unittest.TestCase):
 
     def test_invalid_choice_lists_the_options(self):
         with self.assertRaises(FieldError) as caught:
-            parse_value(self.field, "licorne")
+            parse_value(self.field, "unicorn")
         self.assertIn("open", str(caught.exception))
 
 
 class TestApplyField(unittest.TestCase):
     def setUp(self):
-        self.fields = {"prix": Field("float", "Prix", minimum=0),
-                       "actif": Field("bool", "Actif")}
+        self.fields = {"price": Field("float", "Price", minimum=0),
+                       "enabled": Field("bool", "Enabled")}
 
     def test_field_name_is_case_insensitive(self):
-        self.assertEqual(apply_field(self.fields, "PRIX", "250"), ("prix", 250.0))
+        self.assertEqual(apply_field(self.fields, "PRICE", "250"), ("price", 250.0))
 
     def test_unknown_field_lists_what_exists(self):
         with self.assertRaises(FieldError) as caught:
-            apply_field(self.fields, "couleur", "x")
-        self.assertIn("prix", str(caught.exception))
-        self.assertIn("actif", str(caught.exception))
+            apply_field(self.fields, "color", "x")
+        self.assertIn("price", str(caught.exception))
+        self.assertIn("enabled", str(caught.exception))
 
 
 class TestDescription(unittest.TestCase):
     def test_hints_reflect_the_field_type(self):
         text = describe_fields({
-            "actif": Field("bool", "Actif"),
-            "prix": Field("float", "Prix", minimum=0),
-            "couleur": Field("color", "Couleur"),
-            "salon": Field("id", "Salon"),
+            "enabled": Field("bool", "Enabled"),
+            "price": Field("float", "Price", minimum=0),
+            "color": Field("color", "Color"),
+            "channel": Field("id", "Channel"),
         })
         self.assertIn("on | off", text)
         self.assertIn("≥ 0", text)
@@ -132,20 +132,20 @@ class TestDescription(unittest.TestCase):
         self.assertIn("mention", text)
 
     def test_current_values_are_shown_when_given(self):
-        text = describe_fields({"prix": Field("float", "Prix")}, {"prix": 250})
+        text = describe_fields({"price": Field("float", "Price")}, {"price": 250})
         self.assertIn("250", text)
 
     def test_empty_values_are_shown_as_a_dash(self):
-        text = describe_fields({"nom": Field("text", "Nom")}, {"nom": ""})
+        text = describe_fields({"name": Field("text", "Name")}, {"name": ""})
         self.assertIn("—", text)
 
 
 class TestParityWithTheDashboard(unittest.TestCase):
-    """Ce que le web configure doit l'etre aussi en commande."""
+    """Whatever the web configures must also be configurable by command."""
 
     def test_casino_effects_are_all_reachable_by_command(self):
         from cogs.jeu import STYLE_FIELD_COLUMNS
-        # Colonnes editables de casino_config, hors identifiants techniques.
+        # Editable columns of casino_config, technical identifiers excluded.
         from data.db import Database
         db = Database(path=":memory:")
         db.execute("INSERT OR IGNORE INTO casino_config (guild_id) VALUES (1)")
@@ -155,7 +155,7 @@ class TestParityWithTheDashboard(unittest.TestCase):
 
     def test_game_settings_are_all_reachable_by_command(self):
         from cogs.jeu import GAME_FIELD_COLUMNS
-        # Champs du formulaire d'edition du dashboard.
+        # Fields of the dashboard edit form.
         web_fields = {"display_name", "category", "price", "cooldown_seconds",
                       "description", "enabled"}
         self.assertEqual(web_fields - set(GAME_FIELD_COLUMNS.values()), set())

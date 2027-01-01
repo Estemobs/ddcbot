@@ -8,7 +8,7 @@ DEFAULT_DB_PATH = os.path.join(os.path.dirname(__file__), 'ddcbot.sqlite3')
 
 
 class Database:
-    """Wrapper sqlite3 partagé par tous les cogs (injecté depuis main.py)."""
+    """sqlite3 wrapper shared by all the cogs (injected from main.py)."""
 
     def __init__(self, path=None, migrations_dir=None):
         self.path = path or DEFAULT_DB_PATH
@@ -63,7 +63,7 @@ class Database:
             return self._conn.execute(sql, params).fetchall()
 
     def log_transaction(self, guild_id, user_id, amount, kind, detail=""):
-        """Ajoute une entree dans l'historique des transactions economiques."""
+        """Add an entry to the history of the economy transactions."""
         self.execute(
             "INSERT INTO transactions (guild_id, user_id, amount, kind, detail) VALUES (?, ?, ?, ?, ?)",
             (guild_id, user_id, amount, kind, detail),

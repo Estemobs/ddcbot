@@ -1,6 +1,6 @@
-"""Cog de gestion des plugins/extensions.
+"""Management cog for the plugins/extensions.
 
-Commandes (admin) : ,plugins list / enable / disable / reload
+Commands (admin): ,plugins list / enable / disable / reload
 """
 
 import discord
@@ -19,67 +19,67 @@ class cmdplugins(commands.Cog):
 
     @commands.group(name="plugins", invoke_without_command=True)
     async def plugins(self, ctx):
-        """Gestion des plugins: ,plugins list | enable | disable | reload"""
+        """Plugin management: ,plugins list | enable | disable | reload"""
         await ctx.send(
-            "Gestion des plugins.\n"
-            "` ,plugins list` - liste les plugins\n"
-            "` ,plugins enable <nom>` - active un plugin\n"
-            "` ,plugins disable <nom>` - desactive un plugin\n"
-            "` ,plugins reload [nom]` - recharge les plugins"
+            "Plugin management.\n"
+            "` ,plugins list` - lists the plugins\n"
+            "` ,plugins enable <name>` - enables a plugin\n"
+            "` ,plugins disable <name>` - disables a plugin\n"
+            "` ,plugins reload [name]` - reloads the plugins"
         )
 
     @plugins.command(name="list")
     async def plugins_list(self, ctx):
-        """Liste les plugins disponibles et leur statut."""
+        """List the available plugins and their status."""
         available = self._available()
         if not available:
-            await ctx.send("Aucun plugin disponible dans le dossier `plugins/`.")
+            await ctx.send("No plugin available in the `plugins/` folder.")
             return
         enabled = plugin_loader.get_enabled(self.db)
         lines = []
         for name in sorted(available):
             meta = plugin_loader.plugin_metadata(name)
-            status = "actif" if enabled.get(name, True) else "inactif"
+            status = "enabled" if enabled.get(name, True) else "disabled"
             lines.append(f"- **{name}** v{meta.get('version', '?')} ({status})")
         embed = discord.Embed(
             title="Plugins",
-            description="\n".join(lines) or "Aucun plugin.",
+            description="\n".join(lines) or "No plugin.",
             color=discord.Color.blue(),
         )
         await ctx.send(embed=embed)
 
     @plugins.command(name="enable")
     async def plugins_enable(self, ctx, name: str):
-        """Active un plugin et le charge."""
+        """Enable a plugin and load it."""
         if name not in self._available():
-            await ctx.send(f"Plugin inconnu: `{name}`.")
+            await ctx.send(f"Unknown plugin: `{name}`.")
             return
         plugin_loader.set_enabled(self.db, name, True)
-        await ctx.send(f"Plugin `{name}` active. Chargement en cours...")
+        await ctx.send(f"Plugin `{name}` enabled. Loading...")
         await plugin_loader.reload_plugins(self.bot, self.db, [name])
 
     @plugins.command(name="disable")
     async def plugins_disable(self, ctx, name: str):
-        """Desactive un plugin et le decharge."""
+        """Disable a plugin and unload it."""
         if name not in self._available():
-            await ctx.send(f"Plugin inconnu: `{name}`.")
+            await ctx.send(f"Unknown plugin: `{name}`.")
             return
         await plugin_loader.unload_plugins(self.bot, self.db, [name])
         plugin_loader.set_enabled(self.db, name, False)
-        await ctx.send(f"Plugin `{name}` desactive.")
+        await ctx.send(f"Plugin `{name}` disabled.")
 
     @plugins.command(name="reload")
     async def plugins_reload(self, ctx, name: str = None):
-        """Recharge tous les plugins (ou un seul)."""
+        """Reload all the plugins (or a single one)."""
         if name is not None and name not in self._available():
-            await ctx.send(f"Plugin inconnu: `{name}`.")
+            await ctx.send(f"Unknown plugin: `{name}`.")
             return
         targets = [name] if name else None
         loaded = await plugin_loader.reload_plugins(self.bot, self.db, targets)
         if name:
-            await ctx.send(f"Plugin `{name}` recharge.")
+            await ctx.send(f"Plugin `{name}` reloaded.")
         else:
-            await ctx.send(f"Plugins recharges: {', '.join(loaded) if loaded else 'aucun'}.")
+            await ctx.send(f"Plugins reloaded: {', '.join(loaded) if loaded else 'none'}.")
 
 
 def setup(bot, db):

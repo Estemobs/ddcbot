@@ -1,16 +1,15 @@
-"""Boutique du serveur.
+"""Server shop.
 
-Separe volontairement du catalogue des jeux : `,games` montre a quoi on peut
-jouer, `,shop` montre ce qu'on peut acheter. Les deux se rejoignent par
-l'inventaire — un article de type ticket depose une entree que `,<jeu>`
-consomme ensuite.
+Kept apart from the game catalogue on purpose: `,games` shows what you can
+play, `,shop` shows what you can buy. They meet in the inventory: a ticket item
+adds an entry that `,<game>` then uses up.
 
-Les regles vivent dans shop_engine, sans discord.py.
+The rules live in shop_engine, without discord.py.
 
-Commandes :
-  ,shop                        — articles en vente
-  ,buy <article> [quantite]    — achete
-  ,shopadd <slug> <prix> <ticket|role|objet> <valeur> [nom]
+Commands:
+  ,shop                        — items for sale
+  ,buy <item> [quantity]       — buys
+  ,shopadd <slug> <price> <ticket|role|item> <value> [name]
   ,shopdel <slug>
   ,shopstats
 """
@@ -25,21 +24,21 @@ from embed_utils import add_list
 from settings_fields import Field, FieldError, apply_field, describe_fields
 from shop_engine import ShopEngine, ShopError, describe_item, stock_label
 
-# Memes champs que le formulaire de la page Boutique.
+# Same fields as the form of the Shop page.
 ITEM_FIELDS = {
-    "nom": Field("text", "Nom affiché"),
-    "prix": Field("float", "Prix", minimum=0),
-    "stock": Field("int", "Stock disponible (-1 = illimité)", minimum=-1),
-    "limite": Field("int", "Achats maximum par joueur (0 = sans limite)", minimum=0),
-    "role": Field("id", "Rôle requis pour acheter (vide = ouvert à tous)"),
-    "categorie": Field("text", "Catégorie d'affichage"),
+    "name": Field("text", "Displayed name"),
+    "price": Field("float", "Price", minimum=0),
+    "stock": Field("int", "Available stock (-1 = unlimited)", minimum=-1),
+    "limit": Field("int", "Maximum purchases per player (0 = no limit)", minimum=0),
+    "role": Field("id", "Role required to buy (empty = open to everyone)"),
+    "category": Field("text", "Display category"),
     "description": Field("text", "Description"),
-    "actif": Field("bool", "Article en vente"),
+    "enabled": Field("bool", "Item for sale"),
 }
 ITEM_FIELD_COLUMNS = {
-    "nom": "display_name", "prix": "price", "stock": "stock",
-    "limite": "per_user_limit", "role": "required_role_id",
-    "categorie": "category", "description": "description", "actif": "enabled",
+    "name": "display_name", "price": "price", "stock": "stock",
+    "limit": "per_user_limit", "role": "required_role_id",
+    "category": "category", "description": "description", "enabled": "enabled",
 }
 
 KIND_ALIASES = {
@@ -81,16 +80,16 @@ class cmdboutique(commands.Cog):
                     names[int(item["value"])] = role.name
         return names
 
-    # --- commandes joueur ---
+    # --- player commands ---
 
     @commands.command()
     async def shop(self, ctx):
-        """Articles en vente sur le serveur."""
+        """Items for sale on the server."""
         items = self.shop.list_items(ctx.guild.id)
         if not items:
             await ctx.send(
-                "La boutique est vide. Un admin peut la remplir avec `,shopadd` "
-                "ou depuis le dashboard.\nPour voir les jeux : `,games`."
+                "The shop is empty. An admin can fill it with `,shopadd` "
+                "or from the dashboard.\nTo see the games: `,games`."
             )
             return
 
@@ -100,8 +99,8 @@ class cmdboutique(commands.Cog):
             by_category.setdefault(item["category"] or "Articles", []).append(item)
 
         embed = discord.Embed(
-            title="🛒 Boutique",
-            description=f"Votre solde : **{self.money(ctx.guild.id, self.get_balance(ctx.author.id))}**",
+            title="🛒 Shop",
+            description=f"Your balance: **{self.money(ctx.guild.id, self.get_balance(ctx.author.id))}**",
             color=discord.Color.blurple(),
         )
         for category, entries in by_category.items():
@@ -116,14 +115,14 @@ class cmdboutique(commands.Cog):
                     line += f" · {already}/{item['per_user_limit']}"
                 lines.append(line + f"\n　{describe_item(item, role_names=names)}")
             add_list(embed, str(category).capitalize(), lines)
-        embed.set_footer(text="Les jeux se lancent avec ,games puis ,<nom du jeu>")
+        embed.set_footer(text="Start a game with ,games then ,<game name>")
         await ctx.send(embed=embed)
 
     async def _purchase(self, ctx, slug: str, quantity: int):
-        """Encaisse et livre. Renvoie (article, total), ou None si l'achat est refuse."""
+        """Charge and deliver. Returns (item, total), or None if the purchase is refused."""
         item = self.shop.get_item(ctx.guild.id, slug)
         if item is None:
-            await ctx.send(f"❌ Aucun article `{slug}` en boutique. Voir `,shop`.")
+            await ctx.send(f"❌ No `{slug}` item in the shop. See `,shop`.")
             return None
 
         role = None
@@ -135,7 +134,7 @@ class cmdboutique(commands.Cog):
         if refusal is None and item["kind"] == "role":
             role = ctx.guild.get_role(int(item["value"]))
             if role is None:
-                refusal = "Le rôle vendu par cet article est introuvable."
+                refusal = "The role sold by this item cannot be found."
         if refusal:
             await ctx.send(f"❌ {refusal}")
             return None
@@ -146,13 +145,13 @@ class cmdboutique(commands.Cog):
         self.add_balance(ctx.author.id, -total)
         if role is not None:
             try:
-                await ctx.author.add_roles(role, reason=f"Achat boutique : {item['slug']}")
+                await ctx.author.add_roles(role, reason=f"Shop purchase: {item['slug']}")
             except Exception as exc:  # network errors too: the money must come back
                 self.add_balance(ctx.author.id, total)
                 await ctx.send(
-                    "❌ Le bot n'a pas la permission d'attribuer ce rôle."
+                    "❌ The bot does not have permission to give this role."
                     if isinstance(exc, discord.Forbidden)
-                    else "❌ Discord a refusé d'attribuer ce rôle. Vous n'avez rien payé."
+                    else "❌ Discord refused to give this role. You have not paid anything."
                 )
                 return None
         else:
@@ -162,15 +161,15 @@ class cmdboutique(commands.Cog):
 
         self.shop.record_purchase(ctx.guild.id, ctx.author.id, item, quantity)
         self.db.log_transaction(
-            ctx.guild.id, ctx.author.id, -total, "shop", f"achat {item['slug']} x{quantity}"
+            ctx.guild.id, ctx.author.id, -total, "shop", f"purchase {item['slug']} x{quantity}"
         )
         return item, total
 
     @commands.command()
     async def buy(self, ctx, slug: str = None, quantity: int = 1):
-        """,buy <article> [quantité] — paie et livre immédiatement."""
+        """,buy <item> [quantity]: pays and delivers right away."""
         if slug is None:
-            await ctx.send("Usage : `,buy <article> [quantité]` — voir `,shop`.")
+            await ctx.send("Usage: `,buy <item> [quantity]`, see `,shop`.")
             return
         # One purchase at a time per server: delivering a role waits for Discord,
         # and stock, limits and balance must not change hands meanwhile.
@@ -182,41 +181,41 @@ class cmdboutique(commands.Cog):
 
         names = self.role_names(ctx.guild, [item])
         embed = discord.Embed(
-            title="🛒 Achat effectué",
-            description=f"Vous recevez {describe_item(item, role_names=names)}"
+            title="🛒 Purchase completed",
+            description=f"You receive {describe_item(item, role_names=names)}"
                         + (f" × {quantity}" if quantity > 1 else ""),
             color=discord.Color.green(),
         )
-        embed.add_field(name="Payé", value=self.money(ctx.guild.id, total), inline=True)
-        embed.add_field(name="Solde",
+        embed.add_field(name="Paid", value=self.money(ctx.guild.id, total), inline=True)
+        embed.add_field(name="Balance",
                         value=self.money(ctx.guild.id, self.get_balance(ctx.author.id)),
                         inline=True)
         if item["kind"] == "ticket":
-            embed.set_footer(text=f"Utilisez-la avec ,{item['value']}")
+            embed.set_footer(text=f"Use it with ,{item['value']}")
         await ctx.send(embed=embed)
 
-    # --- commandes d'administration ---
+    # --- administration commands ---
 
     @commands.command()
     async def shopadd(self, ctx, slug: str = None, price: float = None,
                       kind: str = None, value: str = None, *, display_name: str = None):
-        """,shopadd <slug> <prix> <ticket|role|objet> <valeur> [nom affiché]"""
+        """,shopadd <slug> <price> <ticket|role|item> <value> [displayed name]"""
         if slug is None or price is None or kind is None or value is None:
             await ctx.send(
-                "Usage : `,shopadd <slug> <prix> <ticket|role|objet> <valeur> [nom]`\n"
-                "Exemples :\n"
-                "`,shopadd ticket-loto 5000 ticket loto Ticket de Loto`\n"
+                "Usage: `,shopadd <slug> <price> <ticket|role|item> <value> [name]`\n"
+                "Examples:\n"
+                "`,shopadd lotto-ticket 5000 ticket lotto Lotto ticket`\n"
                 "`,shopadd vip 25000 role 123456789012345678 VIP`\n"
-                "`,shopadd sticker 500 objet \"Sticker rare\"`"
+                "`,shopadd sticker 500 item \"Rare sticker\"`"
             )
             return
         resolved = KIND_ALIASES.get(kind.lower())
         if resolved is None:
-            await ctx.send("❌ Types : `ticket`, `role`, `objet`.")
+            await ctx.send("❌ Types: `ticket`, `role`, `item`.")
             return
         if resolved == "ticket" and self.casino.get_game(ctx.guild.id, normalize_slug(value)) is None:
             await ctx.send(
-                f"❌ Aucun jeu `{normalize_slug(value)}` : un ticket doit désigner un jeu existant."
+                f"❌ No `{normalize_slug(value)}` game: a ticket must point to an existing game."
             )
             return
         try:
@@ -228,24 +227,24 @@ class cmdboutique(commands.Cog):
             await ctx.send(f"❌ {exc}")
             return
         await ctx.send(
-            f"✅ **{display_name or slug}** en vente pour "
+            f"✅ **{display_name or slug}** for sale at "
             f"{self.money(ctx.guild.id, price)} — `,buy {normalize_slug(slug)}`"
         )
 
     @commands.command()
     async def shopedit(self, ctx, slug: str = None, field: str = None, *, value: str = None):
-        """,shopedit <article> <champ> <valeur> — sans champ, liste les réglages."""
+        """,shopedit <item> <field> <value>: without a field, lists the settings."""
         if slug is None:
-            await ctx.send("Usage : `,shopedit <article> <champ> <valeur>`")
+            await ctx.send("Usage: `,shopedit <item> <field> <value>`")
             return
         item = self.shop.get_item(ctx.guild.id, normalize_slug(slug))
         if item is None:
-            await ctx.send("❌ Cet article n'existe pas.")
+            await ctx.send("❌ This item does not exist.")
             return
         if field is None:
             current = {key: item[column] for key, column in ITEM_FIELD_COLUMNS.items()}
             await ctx.send(embed=discord.Embed(
-                title=f"Réglages — {item['display_name']}",
+                title=f"Settings — {item['display_name']}",
                 description=describe_fields(ITEM_FIELDS, current),
                 color=discord.Color.blurple(),
             ))
@@ -265,18 +264,18 @@ class cmdboutique(commands.Cog):
     @commands.command()
     async def shopdel(self, ctx, *, slug: str):
         if self.shop.delete_item(ctx.guild.id, normalize_slug(slug)):
-            await ctx.send("✅ Article retiré de la boutique.")
+            await ctx.send("✅ Item removed from the shop.")
         else:
-            await ctx.send("❌ Cet article n'existe pas.")
+            await ctx.send("❌ This item does not exist.")
 
     @commands.command()
     async def shopstats(self, ctx):
-        """Ce que la boutique a vendu."""
+        """What the shop has sold."""
         overall = self.shop.sales_stats(ctx.guild.id)
         embed = discord.Embed(
             title="🛒 Ventes",
-            description=f"**{overall['orders']}** achat(s) · {overall['units']} article(s) · "
-                        f"{self.money(ctx.guild.id, overall['revenue'])} retirés de l'économie",
+            description=f"**{overall['orders']}** purchase(s) · {overall['units']} item(s) · "
+                        f"{self.money(ctx.guild.id, overall['revenue'])} taken out of the economy",
             color=discord.Color.gold(),
         )
         for item in self.shop.list_items(ctx.guild.id, include_disabled=True)[:15]:

@@ -48,15 +48,15 @@ class TestPoll(unittest.IsolatedAsyncioTestCase):
     async def test_poll_shows_its_options_and_is_stored(self):
         message = MagicMock(id=MESSAGE, add_reaction=AsyncMock())
         ctx = _ctx(message)
-        await _run(cmdpoll.poll, self.cog, ctx, poll_data='"Pizza ?" oui | non')
+        await _run(cmdpoll.poll, self.cog, ctx, poll_data='"Pizza ?" yes | no')
         description = ctx.send.await_args.kwargs["embed"].description
-        self.assertIn(f"{EMOJIS[0]} oui", description)
-        self.assertIn(f"{EMOJIS[1]} non", description)
+        self.assertIn(f"{EMOJIS[0]} yes", description)
+        self.assertIn(f"{EMOJIS[1]} no", description)
         self.assertEqual(message.add_reaction.await_count, 2)
-        self.assertEqual(self.cog.get_poll(GUILD, MESSAGE)["options"], ["oui", "non"])
+        self.assertEqual(self.cog.get_poll(GUILD, MESSAGE)["options"], ["yes", "no"])
 
     async def test_results_leave_out_the_bot_reaction(self):
-        self.cog.create_poll(GUILD, MESSAGE, "Pizza ?", ["oui", "non"])
+        self.cog.create_poll(GUILD, MESSAGE, "Pizza ?", ["yes", "no"])
         message = MagicMock(reactions=[
             SimpleNamespace(emoji=EMOJIS[0], count=4, me=True),
             SimpleNamespace(emoji=EMOJIS[1], count=2, me=True),
@@ -64,20 +64,20 @@ class TestPoll(unittest.IsolatedAsyncioTestCase):
         ctx = _ctx(message)
         await _run(cmdpoll.pollresults, self.cog, ctx, MESSAGE)
         embed = ctx.send.await_args.kwargs["embed"]
-        self.assertIn("oui : 3 vote(s) (75.0%)", embed.description)
-        self.assertIn("non : 1 vote(s) (25.0%)", embed.description)
-        self.assertIn("En cours", embed.title)
+        self.assertIn("yes : 3 vote(s) (75.0%)", embed.description)
+        self.assertIn("no : 1 vote(s) (25.0%)", embed.description)
+        self.assertIn("Running", embed.title)
 
     async def test_close_ends_only_the_polls_of_the_server(self):
         self.cog.create_poll(OTHER_GUILD, MESSAGE, "?", ["a", "b"])
         ctx = _ctx()
         await _run(cmdpoll.pollclose, self.cog, ctx, MESSAGE)
-        self.assertIn("introuvable", ctx.send.await_args.args[0])
+        self.assertIn("not found", ctx.send.await_args.args[0])
         self.assertFalse(self.cog.get_poll(OTHER_GUILD, MESSAGE)["ended"])
 
         self.cog.create_poll(GUILD, MESSAGE + 1, "?", ["a", "b"])
         await _run(cmdpoll.pollclose, self.cog, ctx, MESSAGE + 1)
-        self.assertIn("clôturé", ctx.send.await_args.args[0])
+        self.assertIn("closed", ctx.send.await_args.args[0])
         self.assertTrue(self.cog.get_poll(GUILD, MESSAGE + 1)["ended"])
 
     def test_poll_ends_after_a_day_without_any_task(self):
@@ -100,27 +100,27 @@ class TestCustomCommands(unittest.IsolatedAsyncioTestCase):
 
     def test_first_separator_wins(self):
         self.assertEqual(split_definition("site -> https://x.org/?a=b"), ("site", "https://x.org/?a=b"))
-        self.assertEqual(split_definition("fleche = a -> b"), ("fleche", "a -> b"))
-        self.assertIsNone(split_definition("rien"))
+        self.assertEqual(split_definition("arrow = a -> b"), ("arrow", "a -> b"))
+        self.assertIsNone(split_definition("nothing"))
 
     async def test_edit_drops_the_documented_arrow(self):
-        await _run(cmdcustom.cmdedit, self.cog, _ctx(), "regles", new_response="-> Soyez sympas")
-        self.assertEqual(self.cog.get_custom_command(GUILD, "regles"), "Soyez sympas")
+        await _run(cmdcustom.cmdedit, self.cog, _ctx(), "rules", new_response="-> Be nice")
+        self.assertEqual(self.cog.get_custom_command(GUILD, "rules"), "Be nice")
 
     async def test_empty_answer_is_refused(self):
-        await _run(cmdcustom.cmdadd, self.cog, _ctx(), command_and_response="vide =")
-        self.assertIsNone(self.cog.get_custom_command(GUILD, "vide"))
+        await _run(cmdcustom.cmdadd, self.cog, _ctx(), command_and_response="empty =")
+        self.assertIsNone(self.cog.get_custom_command(GUILD, "empty"))
 
 
 class TestErrorReport(unittest.TestCase):
     def test_long_traceback_fits_and_keeps_its_end(self):
-        report = error_report("Erreur", "x" * 5000 + "ValueError: boum")
+        report = error_report("Error", "x" * 5000 + "ValueError: boom")
         self.assertLessEqual(len(report), 2000)
-        self.assertTrue(report.endswith("ValueError: boum```"))
+        self.assertTrue(report.endswith("ValueError: boom```"))
         self.assertLessEqual(len(error_report("h" * 5000, "y" * 5000)), 2000)
 
     def test_short_traceback_is_whole(self):
-        self.assertEqual(error_report("Erreur", "court"), "Erreur\n```court```")
+        self.assertEqual(error_report("Error", "short"), "Error\n```short```")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
--- Pont Discord <-> Minecraft (remplace NerdMC) : configuration par serveur.
+-- Discord <-> Minecraft bridge (replaces NerdMC): configuration per server.
 CREATE TABLE IF NOT EXISTS minecraft_config (
     guild_id INTEGER PRIMARY KEY,
     channel_id INTEGER,

@@ -74,7 +74,7 @@
     <div class="form-grid">
       <div class="form-group">
         <label>{{ t('automations.name') }}</label>
-        <input type="text" name="name" required placeholder="Souhaiter la bienvenue">
+        <input type="text" name="name" required placeholder="Welcome new members">
       </div>
       <div class="form-group">
         <label>{{ t('automations.event') }}</label>
@@ -103,7 +103,7 @@
       <div class="form-group" style="grid-column:1/-1">
         <label>{{ t('automations.actions') }} (JSON)</label>
         <textarea name="actions_json" rows="4"
-                  placeholder='[{"kind": "send_message", "target": "123", "value": "Bienvenue {user} !"}]'>[]</textarea>
+                  placeholder='[{"kind": "send_message", "target": "123", "value": "Welcome {user}!"}]'>[]</textarea>
         <small style="color:var(--text-muted)">{{ t('automations.actions_hint') }}</small>
       </div>
     </div>

@@ -1,14 +1,14 @@
-"""Anniversaires : annonce automatique et role du jour.
+"""Birthdays: automatic announcement and role of the day.
 
-Aucune dependance externe. La date est stockee sans annee obligatoire : beaucoup
-de membres donnent leur jour et leur mois sans vouloir reveler leur age, et l'age
-n'est affiche que s'ils ont fourni l'annee.
+No external dependency. The date is stored without requiring a year: many
+members give their day and month without wanting to reveal their age, and the age
+is only shown if they gave the year.
 
-Commandes :
-  ,birthday <JJ/MM[/AAAA]>      — enregistre son anniversaire
-  ,birthday                     — affiche le sien
-  ,birthdaydel                  — le supprime
-  ,birthdays                 — les prochains anniversaires du serveur
+Commands:
+  ,birthday <DD/MM[/YYYY]>      — saves your birthday
+  ,birthday                     — shows yours
+  ,birthdaydel                  — deletes it
+  ,birthdays                 — the next birthdays of the server
   ,birthdayconfig               — configuration (admin)
 """
 
@@ -22,21 +22,21 @@ from discord.ext import commands
 from embed_utils import FIELD_LIMIT
 from mentions import asked_by
 
-DEFAULT_MESSAGE = "Joyeux anniversaire {user} ! 🎂"
-CHECK_INTERVAL_SECONDS = 1800  # la boucle verifie l'heure d'annonce toutes les 30 min
+DEFAULT_MESSAGE = "Happy birthday {user}! 🎂"
+CHECK_INTERVAL_SECONDS = 1800  # the loop checks the announcement hour every 30 min
 
 DATE_RE = re.compile(r"^\s*(\d{1,2})\s*[/\-. ]\s*(\d{1,2})(?:\s*[/\-. ]\s*(\d{4}))?\s*$")
 
-MONTHS_FR = [
-    "janvier", "fevrier", "mars", "avril", "mai", "juin",
-    "juillet", "aout", "septembre", "octobre", "novembre", "decembre",
+MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
 ]
 
 
 def parse_birthday(text: str):
-    """Analyse 'JJ/MM' ou 'JJ/MM/AAAA'. Renvoie (jour, mois, annee|None) ou None.
+    """Parse 'DD/MM' or 'DD/MM/YYYY'. Returns (day, month, year|None) or None.
 
-    Le 29 fevrier est accepte : c'est une date valide, simplement rare.
+    29 February is accepted: it is a valid date, only a rare one.
     """
     match = DATE_RE.match(text or "")
     if match is None:
@@ -45,7 +45,7 @@ def parse_birthday(text: str):
     year = int(match.group(3)) if match.group(3) else None
     if not 1 <= month <= 12:
         return None
-    # Annee bissextile de reference pour autoriser le 29 fevrier sans annee.
+    # Leap year used as a reference to allow 29 February without a year.
     try:
         dt.date(year or 2024, month, day)
     except ValueError:
@@ -56,24 +56,24 @@ def parse_birthday(text: str):
 
 
 def format_birthday(day: int, month: int, year=None) -> str:
-    label = f"{day} {MONTHS_FR[month - 1]}"
+    label = f"{day} {MONTHS[month - 1]}"
     return f"{label} {year}" if year else label
 
 
 def age_on(day: int, month: int, year, today: dt.date) -> int | None:
-    """Age atteint le jour de l'anniversaire, None si l'annee est inconnue."""
+    """Age reached on the birthday, None if the year is unknown."""
     if not year:
         return None
     return today.year - year
 
 
 def days_until(day: int, month: int, today: dt.date) -> int:
-    """Nombre de jours avant le prochain passage de cette date."""
+    """Number of days before the next occurrence of this date."""
     for candidate_year in (today.year, today.year + 1):
         try:
             date = dt.date(candidate_year, month, day)
         except ValueError:
-            # 29 fevrier sur une annee non bissextile : on fete le 1er mars.
+            # 29 February in a non-leap year: celebrated on 1 March.
             date = dt.date(candidate_year, 3, 1)
         if date >= today:
             return (date - today).days
@@ -159,7 +159,7 @@ class cmdbirthdays(commands.Cog):
         )
 
     def announced_before(self, guild_id: int, on: str) -> list:
-        """Membres feted un autre jour que `on` : leur role du jour est a retirer."""
+        """Members celebrated on another day than `on`: their role of the day must be removed."""
         return [r["user_id"] for r in self.db.fetchall(
             "SELECT DISTINCT user_id FROM birthday_announced "
             "WHERE guild_id = ? AND announced_on < ?",
@@ -172,7 +172,7 @@ class cmdbirthdays(commands.Cog):
             (guild_id, on),
         )
 
-    # --- boucle d'annonce ---
+    # --- announcement loop ---
 
     async def announce_for_guild(self, guild: discord.Guild, today: dt.date = None):
         today = today or dt.date.today()
@@ -186,19 +186,19 @@ class cmdbirthdays(commands.Cog):
         stamp = today.isoformat()
         role = guild.get_role(cfg["role_id"]) if cfg["role_id"] else None
 
-        # Le role du jour precedent est retire avant de feter les nouveaux.
+        # The role of the previous day is removed before celebrating the new ones.
         if role is not None:
             for user_id in self.announced_before(guild.id, stamp):
                 member = guild.get_member(user_id)
                 if member is not None and role in member.roles:
                     try:
-                        await member.remove_roles(role, reason="Anniversaire termine")
+                        await member.remove_roles(role, reason="Birthday over")
                     except (discord.Forbidden, discord.HTTPException):
                         pass
         self.clear_announced_before(guild.id, stamp)
 
         celebrants = self.birthdays_on(guild.id, today.day, today.month)
-        # Le 29 fevrier est fete le 1er mars les annees non bissextiles.
+        # 29 February is celebrated on 1 March in non-leap years.
         if today.month == 3 and today.day == 1:
             try:
                 dt.date(today.year, 2, 29)
@@ -221,7 +221,7 @@ class cmdbirthdays(commands.Cog):
                 continue
             if role is not None:
                 try:
-                    await member.add_roles(role, reason="Anniversaire")
+                    await member.add_roles(role, reason="Birthday")
                 except (discord.Forbidden, discord.HTTPException):
                     pass
             self.mark_announced(guild.id, entry["user_id"], stamp)
@@ -238,7 +238,7 @@ class cmdbirthdays(commands.Cog):
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                print(f"[DEBUG] Erreur boucle anniversaires: {exc}")
+                print(f"[DEBUG] Birthday loop error: {exc}")
             await asyncio.sleep(CHECK_INTERVAL_SECONDS)
 
     @commands.Cog.listener()
@@ -250,48 +250,48 @@ class cmdbirthdays(commands.Cog):
         if self._task is not None:
             self._task.cancel()
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def birthday(self, ctx, *, date: str = None):
-        """,birthday 24/12 ou ,birthday 24/12/2001 — sans argument, affiche le sien."""
+        """,birthday 24/12 or ,birthday 24/12/2001: without an argument, shows yours."""
         if date is None:
             entry = self.get_birthday(ctx.guild.id, ctx.author.id)
             if entry is None:
                 await ctx.send(
-                    "Vous n'avez pas enregistré d'anniversaire. "
-                    "Utilisez `,birthday JJ/MM` (l'année est facultative)."
+                    "You have not saved a birthday. "
+                    "Use `,birthday DD/MM` (the year is optional)."
                 )
                 return
             await ctx.send(
-                f"🎂 Votre anniversaire : **"
+                f"🎂 Your birthday: **"
                 f"{format_birthday(entry['day'], entry['month'], entry['year'])}**"
             )
             return
 
         parsed = parse_birthday(date)
         if parsed is None:
-            await ctx.send("❌ Format attendu : `JJ/MM` ou `JJ/MM/AAAA`. Exemple : `,birthday 24/12`.")
+            await ctx.send("❌ Expected format: `DD/MM` or `DD/MM/YYYY`. Example: `,birthday 24/12`.")
             return
         day, month, year = parsed
         self.set_birthday(ctx.guild.id, ctx.author.id, day, month, year)
-        await ctx.send(f"✅ Anniversaire enregistré : **{format_birthday(day, month, year)}**.")
+        await ctx.send(f"✅ Birthday saved: **{format_birthday(day, month, year)}**.")
 
     @commands.command()
     async def birthdaydel(self, ctx):
-        """Supprime son anniversaire."""
+        """Delete your birthday."""
         if self.delete_birthday(ctx.guild.id, ctx.author.id):
-            await ctx.send("✅ Anniversaire supprimé.")
+            await ctx.send("✅ Birthday deleted.")
         else:
-            await ctx.send("Vous n'aviez pas d'anniversaire enregistré.")
+            await ctx.send("You had no saved birthday.")
 
     @commands.command()
     async def birthdays(self, ctx):
-        """Prochains anniversaires du serveur."""
+        """Next birthdays of the server."""
         today = dt.date.today()
         entries = self.upcoming(ctx.guild.id, today)
         if not entries:
-            await ctx.send("Aucun anniversaire enregistré sur ce serveur.")
+            await ctx.send("No birthday saved on this server.")
             return
         lines = []
         for entry in entries:
@@ -301,28 +301,28 @@ class cmdbirthdays(commands.Cog):
             if entry["in_days"] == 0:
                 lines.append(f"🎂 **{name}** — aujourd'hui !")
             else:
-                lines.append(f"• **{name}** — {when} (dans {entry['in_days']} j)")
+                lines.append(f"• **{name}** — {when} (in {entry['in_days']} d)")
         await ctx.send(embed=discord.Embed(
-            title="🎂 Prochains anniversaires",
+            title="🎂 Next birthdays",
             description="\n".join(lines),
             color=discord.Color.magenta(),
         ))
 
     @commands.command()
     async def birthdayconfig(self, ctx, action: str = None, *, value: str = None):
-        """,birthdayconfig channel #salon | role @role | message <texte> | heure <0-23> | on | off"""
+        """,birthdayconfig channel #channel | role @role | message <text> | hour <0-23> | on | off"""
         cfg = self.get_config(ctx.guild.id)
         if action is None:
             channel = ctx.guild.get_channel(cfg["channel_id"]) if cfg["channel_id"] else None
             role = ctx.guild.get_role(cfg["role_id"]) if cfg["role_id"] else None
-            embed = discord.Embed(title="Anniversaires", color=discord.Color.magenta())
-            embed.add_field(name="Etat", value="Actifs" if cfg["enabled"] else "Desactives",
+            embed = discord.Embed(title="Birthdays", color=discord.Color.magenta())
+            embed.add_field(name="State", value="Enabled" if cfg["enabled"] else "Disabled",
                             inline=True)
-            embed.add_field(name="Salon", value=channel.mention if channel else "Non defini",
+            embed.add_field(name="Channel", value=channel.mention if channel else "Not set",
                             inline=True)
-            embed.add_field(name="Role du jour", value=role.mention if role else "Aucun",
+            embed.add_field(name="Role of the day", value=role.mention if role else "None",
                             inline=True)
-            embed.add_field(name="Heure d'annonce", value=f"{cfg['announce_hour']}h", inline=True)
+            embed.add_field(name="Announcement hour", value=f"{cfg['announce_hour']}:00", inline=True)
             embed.add_field(name="Message", value=cfg["message"][:FIELD_LIMIT], inline=False)
             embed.set_footer(text="Variables : {user} {name} {age} {server}")
             await ctx.send(embed=embed)
@@ -334,38 +334,38 @@ class cmdbirthdays(commands.Cog):
             if channel is None and value and value.strip().isdigit():
                 channel = ctx.guild.get_channel(int(value.strip()))
             if channel is None:
-                await ctx.send("Usage : `,birthdayconfig channel #salon`")
+                await ctx.send("Usage: `,birthdayconfig channel #channel`")
                 return
             self.set_config(ctx.guild.id, channel_id=channel.id)
-            await ctx.send(f"✅ Annonces dans {channel.mention}.")
+            await ctx.send(f"✅ Announcements in {channel.mention}.")
         elif action == "role":
             role = ctx.message.role_mentions[0] if ctx.message.role_mentions else None
             if role is None and value and value.strip().isdigit():
                 role = ctx.guild.get_role(int(value.strip()))
             if role is None:
-                await ctx.send("Usage : `,birthdayconfig role @role`")
+                await ctx.send("Usage: `,birthdayconfig role @role`")
                 return
             self.set_config(ctx.guild.id, role_id=role.id)
-            await ctx.send(f"✅ Le rôle **{role.name}** sera donné le jour J.")
+            await ctx.send(f"✅ The **{role.name}** role will be given on the day.")
         elif action == "message":
             if not value:
-                await ctx.send("Usage : `,birthdayconfig message Joyeux anniversaire {user} !`")
+                await ctx.send("Usage: `,birthdayconfig message Happy birthday {user}!`")
                 return
             self.set_config(ctx.guild.id, message=value)
-            await ctx.send("✅ Message enregistré.")
+            await ctx.send("✅ Message saved.")
         elif action in ("heure", "hour"):
             if not value or not value.strip().isdigit() or not 0 <= int(value.strip()) <= 23:
-                await ctx.send("Usage : `,birthdayconfig heure 9` (0 à 23)")
+                await ctx.send("Usage: `,birthdayconfig hour 9` (0 to 23)")
                 return
             self.set_config(ctx.guild.id, announce_hour=int(value.strip()))
-            await ctx.send(f"✅ Annonce à partir de {int(value.strip())}h.")
+            await ctx.send(f"✅ Announcement from {int(value.strip())}:00.")
         elif action in ("on", "off"):
             self.set_config(ctx.guild.id, enabled=1 if action == "on" else 0)
-            await ctx.send("✅ Anniversaires " + ("activés." if action == "on" else "désactivés."))
+            await ctx.send("✅ Birthdays " + ("enabled." if action == "on" else "disabled."))
         else:
             await ctx.send(
-                "Actions : `channel #salon`, `role @role`, `message <texte>`, "
-                "`heure <0-23>`, `on`, `off`."
+                "Actions: `channel #channel`, `role @role`, `message <text>`, "
+                "`hour <0-23>`, `on`, `off`."
             )
 
 

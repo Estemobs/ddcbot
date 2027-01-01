@@ -40,10 +40,10 @@ def _make_session(*, text=None, json_data=None, status=200):
 
 
 class TestNoApiKey(unittest.TestCase):
-    """Steam passe par les pages publiques : plus aucune cle n'est lue."""
+    """Steam goes through public pages: no key is read any more."""
 
     def test_cog_never_reads_an_api_key(self):
-        """Le code (docstring exclue, qui rappelle l'historique) n'appelle plus l'API a cle."""
+        """The code (without the docstring, which recalls history) no longer calls the keyed API."""
         import ast
         from pathlib import Path
 
@@ -64,7 +64,7 @@ class TestNoApiKey(unittest.TestCase):
         self.assertFalse(hasattr(cog, "set_api_key"))
 
     def test_steam_config_table_still_exists(self):
-        """La colonne est conservee pour ne pas casser les bases existantes."""
+        """The column is kept so that existing databases do not break."""
         row = _make_cog().db.fetchone(
             "SELECT name FROM sqlite_master WHERE type='table' AND name = 'steam_config'"
         )
@@ -104,16 +104,16 @@ class TestResolveVanity(unittest.TestCase):
     def test_returns_none_when_the_profile_is_missing(self):
         cog = _make_cog()
         cog._session = _make_session(text="<profile></profile>")
-        self.assertIsNone(asyncio.run(cog.resolve_vanity("inconnu")))
+        self.assertIsNone(asyncio.run(cog.resolve_vanity("unknown")))
 
     def test_returns_none_on_http_error(self):
         cog = _make_cog()
         cog._session = _make_session(text="", status=404)
-        self.assertIsNone(asyncio.run(cog.resolve_vanity("inconnu")))
+        self.assertIsNone(asyncio.run(cog.resolve_vanity("unknown")))
 
 
 class TestFetchInventory(unittest.TestCase):
-    """L'inventaire public joint `assets` (quantites) et `descriptions` (noms)."""
+    """The public inventory joins `assets` (quantities) and `descriptions` (names)."""
 
     PAYLOAD = {
         "assets": [

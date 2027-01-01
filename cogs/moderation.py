@@ -41,14 +41,14 @@ class BaseModPanelView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
             await interaction.response.send_message(
-                "Seul l'auteur de la commande peut modifier ce panneau.",
+                "Only the author of the command can change this panel.",
                 ephemeral=True,
             )
             return False
         permissions = interaction.user.guild_permissions
         if not permissions.manage_guild:
             await interaction.response.send_message(
-                "Permission manquante: Manage Server.",
+                "Missing permission: Manage Server.",
                 ephemeral=True,
             )
             return False
@@ -74,19 +74,19 @@ class BaseModPanelView(discord.ui.View):
     async def goto_notifications(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._render_page(interaction, "notifications")
 
-    @discord.ui.button(label="Fermer", style=discord.ButtonStyle.danger, row=0)
+    @discord.ui.button(label="Close", style=discord.ButtonStyle.danger, row=0)
     async def close_panel(self, interaction: discord.Interaction, button: discord.ui.Button):
         for child in self.children:
             child.disabled = True
         embed = self.cog.build_mod_panel_embed(interaction.guild, self.page_name)
-        embed.set_footer(text="Panneau ferme")
+        embed.set_footer(text="Panel closed")
         await interaction.response.edit_message(embed=embed, view=self)
 
 
 class WarnPanelView(BaseModPanelView):
     page_name = "warn"
 
-    @discord.ui.button(label="Toggle raison obligatoire", style=discord.ButtonStyle.primary, row=1)
+    @discord.ui.button(label="Toggle required reason", style=discord.ButtonStyle.primary, row=1)
     async def toggle_reason(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["warn"]["require_reason"] = not cfg["warn"]["require_reason"]
@@ -100,24 +100,24 @@ class WarnPanelView(BaseModPanelView):
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Toggle annonce publique", style=discord.ButtonStyle.primary, row=1)
+    @discord.ui.button(label="Toggle public announcement", style=discord.ButtonStyle.primary, row=1)
     async def toggle_warn_public(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["warn"]["announce_public"] = not cfg["warn"]["announce_public"]
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Canal logs = ici", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Log channel = here", style=discord.ButtonStyle.secondary, row=2)
     async def set_log_here(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["warn"]["log_channel_id"] = interaction.channel_id
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Reset warns membre", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Reset member warns", style=discord.ButtonStyle.secondary, row=2)
     async def reset_warns_here(self, interaction: discord.Interaction, button: discord.ui.Button):
         self.cog.clear_warns(self.guild_id, interaction.user.id)
-        await interaction.response.send_message("Vos warns ont ete reinitialises.", ephemeral=True)
+        await interaction.response.send_message("Your warns were reset.", ephemeral=True)
 
 
 class ActionsPanelView(BaseModPanelView):
@@ -130,56 +130,56 @@ class ActionsPanelView(BaseModPanelView):
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Seuil warns +1", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Warn threshold +1", style=discord.ButtonStyle.secondary, row=1)
     async def threshold_plus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["actions"]["auto_timeout_after_warns"] += 1
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Seuil warns -1", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Warn threshold -1", style=discord.ButtonStyle.secondary, row=1)
     async def threshold_minus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["actions"]["auto_timeout_after_warns"] = max(1, cfg["actions"]["auto_timeout_after_warns"] - 1)
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Duree auto-timeout +5m", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Auto-timeout duration +5m", style=discord.ButtonStyle.secondary, row=2)
     async def timeout_plus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["actions"]["auto_timeout_minutes"] += 5
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Duree auto-timeout -5m", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Auto-timeout duration -5m", style=discord.ButtonStyle.secondary, row=2)
     async def timeout_minus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["actions"]["auto_timeout_minutes"] = max(5, cfg["actions"]["auto_timeout_minutes"] - 5)
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Clear par defaut +1", style=discord.ButtonStyle.secondary, row=3)
+    @discord.ui.button(label="Default clear +1", style=discord.ButtonStyle.secondary, row=3)
     async def clear_plus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["defaults"]["clear_amount"] += 1
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Clear par defaut -1", style=discord.ButtonStyle.secondary, row=3)
+    @discord.ui.button(label="Default clear -1", style=discord.ButtonStyle.secondary, row=3)
     async def clear_minus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["defaults"]["clear_amount"] = max(1, cfg["defaults"]["clear_amount"] - 1)
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Timeout defaut +5m", style=discord.ButtonStyle.secondary, row=4)
+    @discord.ui.button(label="Default timeout +5m", style=discord.ButtonStyle.secondary, row=4)
     async def default_timeout_plus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["defaults"]["timeout_minutes"] += 5
         self.cog.save_guild_config(self.guild_id, cfg)
         await self._refresh(interaction)
 
-    @discord.ui.button(label="Timeout defaut -5m", style=discord.ButtonStyle.secondary, row=4)
+    @discord.ui.button(label="Default timeout -5m", style=discord.ButtonStyle.secondary, row=4)
     async def default_timeout_minus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_guild_config(self.guild_id)
         cfg["defaults"]["timeout_minutes"] = max(1, cfg["defaults"]["timeout_minutes"] - 5)
@@ -219,7 +219,7 @@ class PermissionCommandSelect(discord.ui.Select):
         for cmd_name in sorted(ADMIN_COMMANDS)[:24]:
             options.append(discord.SelectOption(label=cmd_name, value=cmd_name))
         super().__init__(
-            placeholder="Selectionner une commande admin",
+            placeholder="Select an admin command",
             min_values=1,
             max_values=1,
             options=options,
@@ -235,7 +235,7 @@ class PermissionRoleSelect(discord.ui.RoleSelect):
     def __init__(self, parent_view):
         self.parent_view = parent_view
         super().__init__(
-            placeholder="Selectionner un role",
+            placeholder="Select a role",
             min_values=1,
             max_values=1,
             row=1,
@@ -261,13 +261,13 @@ class PermissionPanelView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
             await interaction.response.send_message(
-                "Seul l'auteur de la commande peut modifier ce panneau.",
+                "Only the author of the command can change this panel.",
                 ephemeral=True,
             )
             return False
         if not interaction.user.guild_permissions.manage_guild:
             await interaction.response.send_message(
-                "Permission manquante: Manage Server.",
+                "Missing permission: Manage Server.",
                 ephemeral=True,
             )
             return False
@@ -282,31 +282,31 @@ class PermissionPanelView(discord.ui.View):
     def build_embed(self, guild: discord.Guild):
         selected_label = "Default admin roles" if self.selected_command == "__default__" else self.selected_command
         role_ids = self._roles_for_selection()
-        roles_display = "Aucun role configure"
+        roles_display = "No role configured"
         if role_ids:
             roles_display = "\n".join(f"<@&{rid}>" for rid in role_ids)
 
-        chosen_role = f"<@&{self.selected_role_id}>" if self.selected_role_id else "Aucun"
+        chosen_role = f"<@&{self.selected_role_id}>" if self.selected_role_id else "None"
 
         embed = discord.Embed(
-            title="Panneau Permissions Admin",
-            description="Configurez quels roles accedent aux commandes d'administration.",
+            title="Admin permissions panel",
+            description="Choose which roles can use the administration commands.",
             color=discord.Color.blurple(),
         )
-        embed.add_field(name="Selection commande", value=selected_label, inline=False)
-        embed.add_field(name="Roles autorises", value=roles_display, inline=False)
-        embed.add_field(name="Role choisi", value=chosen_role, inline=False)
-        embed.set_footer(text=f"Serveur: {guild.name}")
+        embed.add_field(name="Selected command", value=selected_label, inline=False)
+        embed.add_field(name="Allowed roles", value=roles_display, inline=False)
+        embed.add_field(name="Chosen role", value=chosen_role, inline=False)
+        embed.set_footer(text=f"Server: {guild.name}")
         return embed
 
     async def refresh(self, interaction: discord.Interaction):
         embed = self.build_embed(interaction.guild)
         await interaction.response.edit_message(embed=embed, view=self)
 
-    @discord.ui.button(label="Ajouter role", style=discord.ButtonStyle.success, row=2)
+    @discord.ui.button(label="Add role", style=discord.ButtonStyle.success, row=2)
     async def add_role(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not self.selected_role_id:
-            await interaction.response.send_message("Selectionnez un role d'abord.", ephemeral=True)
+            await interaction.response.send_message("Select a role first.", ephemeral=True)
             return
         cfg = self.cog.get_permission_config(self.guild_id)
         if self.selected_command == "__default__":
@@ -318,10 +318,10 @@ class PermissionPanelView(discord.ui.View):
             self.cog.save_permission_config(self.guild_id, cfg)
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Retirer role", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Remove role", style=discord.ButtonStyle.secondary, row=2)
     async def remove_role(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not self.selected_role_id:
-            await interaction.response.send_message("Selectionnez un role d'abord.", ephemeral=True)
+            await interaction.response.send_message("Select a role first.", ephemeral=True)
             return
         cfg = self.cog.get_permission_config(self.guild_id)
         if self.selected_command == "__default__":
@@ -343,12 +343,12 @@ class PermissionPanelView(discord.ui.View):
         self.cog.save_permission_config(self.guild_id, cfg)
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Fermer", style=discord.ButtonStyle.danger, row=3)
+    @discord.ui.button(label="Close", style=discord.ButtonStyle.danger, row=3)
     async def close_panel(self, interaction: discord.Interaction, button: discord.ui.Button):
         for child in self.children:
             child.disabled = True
         embed = self.build_embed(interaction.guild)
-        embed.set_footer(text="Panneau ferme")
+        embed.set_footer(text="Panel closed")
         await interaction.response.edit_message(embed=embed, view=self)
 
 
@@ -360,7 +360,7 @@ class cmdmoderation(commands.Cog):
     def _default_config(self):
         return json.loads(json.dumps(DEFAULT_MOD_CONFIG))
 
-    # --- config moderation par serveur ---
+    # --- moderation config per server ---
 
     def get_guild_config(self, guild_id: int) -> dict:
         row = self.db.fetchone("SELECT config_json FROM moderation_config WHERE guild_id = ?", (guild_id,))
@@ -395,7 +395,7 @@ class cmdmoderation(commands.Cog):
             (guild_id, json.dumps(cfg)),
         )
 
-    # --- permissions admin par serveur ---
+    # --- admin permissions per server ---
 
     def get_permission_config(self, guild_id: int) -> dict:
         row = self.db.fetchone("SELECT config_json FROM permission_config WHERE guild_id = ?", (guild_id,))
@@ -426,7 +426,7 @@ class cmdmoderation(commands.Cog):
             (guild_id, json.dumps(cfg)),
         )
 
-    # --- compteur de warns ---
+    # --- warning counter ---
 
     def get_warn_count(self, guild_id: int, user_id: int) -> int:
         row = self.db.fetchone(
@@ -451,34 +451,34 @@ class cmdmoderation(commands.Cog):
 
     def build_mod_panel_embed(self, guild: discord.Guild, page: str):
         cfg = self.get_guild_config(guild.id)
-        embed = discord.Embed(title="Panneau Moderation", color=discord.Color.orange())
+        embed = discord.Embed(title="Moderation panel", color=discord.Color.orange())
 
         if page == "warn":
             warn_cfg = cfg["warn"]
             log_channel_id = warn_cfg.get("log_channel_id")
             log_channel = guild.get_channel(log_channel_id) if log_channel_id else None
-            log_channel_label = f"#{log_channel.name}" if log_channel else "Non defini"
-            embed.description = "Section Warn: configuration des avertissements."
-            embed.add_field(name="Raison obligatoire", value="Active" if warn_cfg["require_reason"] else "Desactive", inline=True)
-            embed.add_field(name="DM warn", value="Active" if warn_cfg["dm_user"] else "Desactive", inline=True)
-            embed.add_field(name="Annonce publique", value="Active" if warn_cfg["announce_public"] else "Desactive", inline=True)
-            embed.add_field(name="Canal logs", value=log_channel_label, inline=False)
+            log_channel_label = f"#{log_channel.name}" if log_channel else "Not set"
+            embed.description = "Warn section: warning configuration."
+            embed.add_field(name="Reason required", value="Enabled" if warn_cfg["require_reason"] else "Disabled", inline=True)
+            embed.add_field(name="Warn DM", value="Enabled" if warn_cfg["dm_user"] else "Disabled", inline=True)
+            embed.add_field(name="Public announcement", value="Enabled" if warn_cfg["announce_public"] else "Disabled", inline=True)
+            embed.add_field(name="Log channel", value=log_channel_label, inline=False)
         elif page == "actions":
             actions_cfg = cfg["actions"]
             defaults_cfg = cfg["defaults"]
-            embed.description = "Section Actions: automatisations et valeurs par defaut."
-            embed.add_field(name="Auto-timeout", value="Active" if actions_cfg["auto_timeout_enabled"] else "Desactive", inline=True)
-            embed.add_field(name="Seuil warns", value=str(actions_cfg["auto_timeout_after_warns"]), inline=True)
-            embed.add_field(name="Duree auto-timeout", value=f"{actions_cfg['auto_timeout_minutes']} min", inline=True)
-            embed.add_field(name="Clear par defaut", value=str(defaults_cfg["clear_amount"]), inline=True)
-            embed.add_field(name="Timeout par defaut", value=f"{defaults_cfg['timeout_minutes']} min", inline=True)
+            embed.description = "Actions section: automations and default values."
+            embed.add_field(name="Auto-timeout", value="Enabled" if actions_cfg["auto_timeout_enabled"] else "Disabled", inline=True)
+            embed.add_field(name="Warn threshold", value=str(actions_cfg["auto_timeout_after_warns"]), inline=True)
+            embed.add_field(name="Auto-timeout duration", value=f"{actions_cfg['auto_timeout_minutes']} min", inline=True)
+            embed.add_field(name="Default clear", value=str(defaults_cfg["clear_amount"]), inline=True)
+            embed.add_field(name="Default timeout", value=f"{defaults_cfg['timeout_minutes']} min", inline=True)
         else:
             notif_cfg = cfg["notifications"]
-            embed.description = "Section Notifications: messages envoyes aux membres sanctionnes."
-            embed.add_field(name="DM sur kick", value="Active" if notif_cfg["dm_on_kick"] else "Desactive", inline=True)
-            embed.add_field(name="DM sur ban", value="Active" if notif_cfg["dm_on_ban"] else "Desactive", inline=True)
+            embed.description = "Notifications section: messages sent to sanctioned members."
+            embed.add_field(name="DM on kick", value="Enabled" if notif_cfg["dm_on_kick"] else "Disabled", inline=True)
+            embed.add_field(name="DM on ban", value="Enabled" if notif_cfg["dm_on_ban"] else "Disabled", inline=True)
 
-        embed.set_footer(text=f"Serveur: {guild.name} • Page: {page}")
+        embed.set_footer(text=f"Server: {guild.name} • Page: {page}")
         return embed
 
     def build_mod_panel_view(self, page: str, guild_id: int, author_id: int):
@@ -497,26 +497,26 @@ class cmdmoderation(commands.Cog):
 
         reason = reason.strip() if reason else ""
         if warn_cfg["require_reason"] and not reason:
-            await ctx.send("La raison est obligatoire. Syntaxe: `,warn <membre> <raison>`")
+            await ctx.send("A reason is required. Syntax: `,warn <member> <reason>`")
             return
 
-        final_reason = reason if reason else "Aucune raison fournie"
+        final_reason = reason if reason else "No reason given"
         warn_count = self.increment_warn(ctx.guild.id, member.id)
 
-        mod_embed = discord.Embed(title="Avertissement", color=discord.Color.red())
-        mod_embed.add_field(name="Membre", value=member.mention, inline=True)
+        mod_embed = discord.Embed(title="Warning", color=discord.Color.red())
+        mod_embed.add_field(name="Member", value=member.mention, inline=True)
         mod_embed.add_field(name="Moderateur", value=ctx.author.mention, inline=True)
-        mod_embed.add_field(name="Raison", value=final_reason, inline=False)
+        mod_embed.add_field(name="Reason", value=final_reason, inline=False)
         mod_embed.add_field(name="Total warns", value=str(warn_count), inline=True)
 
         dm_failed = False
         if warn_cfg["dm_user"]:
             dm_embed = discord.Embed(
-                title=f"Avertissement - {ctx.guild.name}",
-                description="Vous avez recu un avertissement.",
+                title=f"Warning - {ctx.guild.name}",
+                description="You have received a warning.",
                 color=discord.Color.red(),
             )
-            dm_embed.add_field(name="Raison", value=final_reason, inline=False)
+            dm_embed.add_field(name="Reason", value=final_reason, inline=False)
             dm_embed.add_field(name="Total warns", value=str(warn_count), inline=True)
             try:
                 await member.send(embed=dm_embed)
@@ -526,7 +526,7 @@ class cmdmoderation(commands.Cog):
         if warn_cfg["announce_public"]:
             await ctx.send(embed=mod_embed)
         else:
-            await ctx.send(f"{member.mention} a recu un avertissement.")
+            await ctx.send(f"{member.mention} has received a warning.")
 
         log_channel_id = warn_cfg.get("log_channel_id")
         if log_channel_id:
@@ -551,10 +551,10 @@ class cmdmoderation(commands.Cog):
                     f"Auto-timeout applique a {member.mention} pendant {actions_cfg['auto_timeout_minutes']} minutes."
                 )
             except (discord.Forbidden, discord.HTTPException):
-                await ctx.send("Auto-timeout impossible: permissions insuffisantes.")
+                await ctx.send("Auto-timeout failed: insufficient permissions.")
 
         if dm_failed:
-            await ctx.send("Impossible d'envoyer le DM a cet utilisateur.")
+            await ctx.send("Could not send the DM to this user.")
 
     @commands.command()
     async def modpanel(self, ctx):
@@ -584,32 +584,32 @@ class cmdmoderation(commands.Cog):
     @commands.has_permissions(kick_members=True)
     async def clearwarns(self, ctx, member: discord.Member):
         self.clear_warns(ctx.guild.id, member.id)
-        await ctx.send(f"Les warns de {member.mention} ont ete reinitialises.")
+        await ctx.send(f"The warns of {member.mention} were reset.")
 
     @commands.command()
     @commands.has_permissions(ban_members=True)
-    async def ban(self, ctx, member: discord.Member, *, reason="Aucune raison fournie"):
+    async def ban(self, ctx, member: discord.Member, *, reason="No reason given"):
         cfg = self.get_guild_config(ctx.guild.id)
         if cfg["notifications"]["dm_on_ban"]:
             try:
-                await member.send(f"Vous avez ete banni du serveur {ctx.guild.name} pour: {reason}")
+                await member.send(f"You were banned from the server {ctx.guild.name} for: {reason}")
             except (discord.Forbidden, discord.HTTPException):
                 pass
         await ctx.guild.ban(member, reason=reason)
-        await ctx.send(f"{member.mention} a ete banni.")
+        await ctx.send(f"{member.mention} was banned.")
 
     @commands.command()
     @commands.has_permissions(kick_members=True)
-    async def kick(self, ctx, member: discord.Member, *, reason="Aucune raison fournie"):
+    async def kick(self, ctx, member: discord.Member, *, reason="No reason given"):
         cfg = self.get_guild_config(ctx.guild.id)
         if cfg["notifications"]["dm_on_kick"]:
             try:
                 invite = await ctx.channel.create_invite(max_age=86400, max_uses=1)
-                await member.send(f"Vous avez ete kick du serveur {ctx.guild.name} pour: {reason}. Invitation: {invite}")
+                await member.send(f"You were kicked from the server {ctx.guild.name} for: {reason}. Invite: {invite}")
             except (discord.Forbidden, discord.HTTPException):
                 pass
         await member.kick(reason=reason)
-        await ctx.send(f"{member.mention} a ete kick pour {reason}.")
+        await ctx.send(f"{member.mention} was kicked for {reason}.")
 
     @commands.command()
     @commands.has_permissions(manage_messages=True)
@@ -618,7 +618,7 @@ class cmdmoderation(commands.Cog):
         if amount is None:
             amount = int(cfg["defaults"]["clear_amount"])
         if amount <= 0:
-            await ctx.send("Le nombre de messages a supprimer doit etre superieur a 0.")
+            await ctx.send("The number of messages to delete must be greater than 0.")
             return
         await ctx.channel.purge(limit=amount + 1)
         embed = discord.Embed(title=f"{amount} messages ont ete effaces.", color=discord.Color.green())
@@ -626,38 +626,38 @@ class cmdmoderation(commands.Cog):
 
     @commands.command()
     @commands.has_permissions(ban_members=True)
-    async def unban(self, ctx, user_id: int, *, reason="Aucune raison fournie"):
+    async def unban(self, ctx, user_id: int, *, reason="No reason given"):
         user = await self.bot.fetch_user(user_id)
         await ctx.guild.unban(user, reason=reason)
         await ctx.send(f"{user} a ete debanni.")
 
     @commands.command()
     @commands.has_permissions(moderate_members=True)
-    async def timeout(self, ctx, member: discord.Member, minutes: int = None, *, reason="Aucune raison fournie"):
+    async def timeout(self, ctx, member: discord.Member, minutes: int = None, *, reason="No reason given"):
         cfg = self.get_guild_config(ctx.guild.id)
         if minutes is None:
             minutes = int(cfg["defaults"]["timeout_minutes"])
         if minutes <= 0:
-            await ctx.send("La duree doit etre superieure a 0 minute.")
+            await ctx.send("The duration must be greater than 0 minutes.")
             return
         duration = discord.utils.utcnow() + timedelta(minutes=minutes)
         await member.edit(timed_out_until=duration, reason=reason)
-        await ctx.send(f"{member.mention} est timeout pour {minutes} minute(s).")
+        await ctx.send(f"{member.mention} is timed out for {minutes} minute(s).")
 
     @commands.command()
     @commands.has_permissions(moderate_members=True)
-    async def untimeout(self, ctx, member: discord.Member, *, reason="Aucune raison fournie"):
+    async def untimeout(self, ctx, member: discord.Member, *, reason="No reason given"):
         await member.edit(timed_out_until=None, reason=reason)
-        await ctx.send(f"Timeout retire pour {member.mention}.")
+        await ctx.send(f"Timeout removed for {member.mention}.")
 
     @commands.command()
     @commands.has_permissions(manage_channels=True)
     async def slowmode(self, ctx, seconds: int):
         if seconds < 0:
-            await ctx.send("Le slowmode ne peut pas etre negatif.")
+            await ctx.send("The slowmode cannot be negative.")
             return
         await ctx.channel.edit(slowmode_delay=seconds)
-        await ctx.send(f"Slowmode defini a {seconds}s pour ce salon.")
+        await ctx.send(f"Slowmode set to {seconds}s for this channel.")
 
     @commands.command()
     @commands.has_permissions(manage_channels=True)
@@ -665,7 +665,7 @@ class cmdmoderation(commands.Cog):
         overwrite = ctx.channel.overwrites_for(ctx.guild.default_role)
         overwrite.send_messages = False
         await ctx.channel.set_permissions(ctx.guild.default_role, overwrite=overwrite)
-        await ctx.send("Salon verrouille.")
+        await ctx.send("Channel locked.")
 
     @commands.command()
     @commands.has_permissions(manage_channels=True)
@@ -673,7 +673,7 @@ class cmdmoderation(commands.Cog):
         overwrite = ctx.channel.overwrites_for(ctx.guild.default_role)
         overwrite.send_messages = None
         await ctx.channel.set_permissions(ctx.guild.default_role, overwrite=overwrite)
-        await ctx.send("Salon deverrouille.")
+        await ctx.send("Channel unlocked.")
 
 
 def setup(bot, db):

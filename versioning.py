@@ -1,4 +1,4 @@
-"""Version unique du bot : le hash du commit courant de la branche deployee."""
+"""Single version of the bot: the hash of the current commit of the deployed branch."""
 
 import os
 import subprocess
@@ -7,7 +7,7 @@ PROJECT_ROOT = os.path.abspath(os.path.dirname(__file__))
 
 
 def git_commit_hash():
-    """Retourne le hash complet du commit courant (HEAD)."""
+    """Return the full hash of the current commit (HEAD)."""
     try:
         proc = subprocess.run(
             ["git", "rev-parse", "HEAD"],
@@ -23,5 +23,5 @@ def git_commit_hash():
 
 
 def bot_version():
-    """Retourne le hash du commit courant, ou \"inconnu\" si git est indisponible."""
-    return git_commit_hash() or "inconnu"
+    """Return the hash of the current commit, or \"unknown\" if git is unavailable."""
+    return git_commit_hash() or "unknown"

@@ -1,14 +1,14 @@
--- Vraie boutique.
+-- Real shop.
 --
--- `,shop` listait les jeux sans rien vendre : le seul « achat » possible etait
--- de jouer. Un ticket ne s'obtenait que dans une box, donc un jeu reserve aux
--- tickets n'avait aucune porte d'entree payante, et un role comme VIP ne
--- pouvait pas s'acheter alors qu'il servait de lot.
+-- `,shop` listed the games without selling anything: the only possible "purchase"
+-- was to play. A ticket could only be obtained in a box, so a game reserved for
+-- tickets had no paid way in, and a role such as VIP could not be bought although
+-- it was used as a prize.
 --
--- Un article vend une des trois choses que le casino manipule deja :
---   ticket : une entree pour un jeu, deposee dans l'inventaire
---   role   : un grade attribue immediatement
---   item   : un objet decoratif dans l'inventaire
+-- An item sells one of the three things that the casino already handles:
+--   ticket: an entry for a game, put in the inventory
+--   role  : a role assigned immediately
+--   item  : a decorative object in the inventory
 CREATE TABLE IF NOT EXISTS shop_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id INTEGER NOT NULL,
@@ -16,11 +16,11 @@ CREATE TABLE IF NOT EXISTS shop_items (
     display_name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     kind TEXT NOT NULL DEFAULT 'ticket',
-    value TEXT NOT NULL DEFAULT '',        -- slug du jeu, id du role, ou nom de l'objet
+    value TEXT NOT NULL DEFAULT '',        -- slug of the game, id of the role, or name of the object
     price REAL NOT NULL DEFAULT 0,
-    stock INTEGER NOT NULL DEFAULT -1,     -- -1 = illimite
-    per_user_limit INTEGER NOT NULL DEFAULT 0,  -- 0 = illimite
-    required_role_id INTEGER,              -- achat reserve aux porteurs de ce role
+    stock INTEGER NOT NULL DEFAULT -1,     -- -1 = unlimited
+    per_user_limit INTEGER NOT NULL DEFAULT 0,  -- 0 = unlimited
+    required_role_id INTEGER,              -- purchase reserved for the holders of this role
     category TEXT NOT NULL DEFAULT '',
     position INTEGER NOT NULL DEFAULT 0,
     enabled INTEGER NOT NULL DEFAULT 1,
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS shop_items (
     UNIQUE (guild_id, slug)
 );
 
--- Journal des achats : sert aux limites par joueur et au suivi des ventes.
+-- Log of the purchases: used for the limits per player and to follow the sales.
 CREATE TABLE IF NOT EXISTS shop_purchases (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id INTEGER NOT NULL,

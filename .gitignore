@@ -5,11 +5,11 @@ venv/
 __pycache__/
 .pytest_cache/
 
-# Base SQLite en production (persistée via volumes Docker, ne doit pas être versionnée)
+# SQLite database in production (persisted through Docker volumes, must not be versioned)
 data/ddcbot.sqlite3
 data/ddcbot.sqlite3-wal
 data/ddcbot.sqlite3-shm
 
-# état interne de l'auto-update (docker)
+# internal state of the auto-update (docker)
 data/.last_announced_commit
 

@@ -24,7 +24,7 @@ class TestTableExists(unittest.TestCase):
         for table_name in EXPECTED_TABLES:
             self.assertTrue(
                 self.cog._table_exists(table_name),
-                f"{table_name} devrait exister apres application des migrations",
+                f"{table_name} should exist after the migrations are applied",
             )
 
 
@@ -51,7 +51,7 @@ class TestRunSelftest(unittest.TestCase):
 
     def test_tables_check_passes_on_fresh_database(self):
         result = self.cog.run_selftest(mode="basic")
-        self.assertIn("[OK] Tables SQLite", result["details"])
+        self.assertIn("[OK] SQLite tables", result["details"])
 
 
 class TestConstants(unittest.TestCase):

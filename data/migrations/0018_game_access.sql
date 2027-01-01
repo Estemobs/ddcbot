@@ -1,16 +1,16 @@
--- Conditions d'acces a un jeu.
+-- Access conditions of a game.
 --
--- Jusqu'ici un ticket n'etait qu'une dispense de paiement : il etait consomme
--- s'il existait, sinon on payait le prix. Un jeu a prix 0 obtenu par ticket
--- (loto, de de la chance) etait donc jouable gratuitement et sans limite par
--- n'importe qui, ce qui vide le ticket de son sens.
+-- Until now a ticket was only an exemption from paying: it was consumed if there
+-- was one, otherwise the price was paid. A game priced 0 and obtained by ticket
+-- (lottery, lucky die) could therefore be played for free and without limit by
+-- anyone, which defeats the purpose of the ticket.
 --
--- Un jeu porte desormais une LISTE de conditions, dont une seule suffit :
---   {"kind": "free"}                    acces libre
---   {"kind": "price"}                   payer le prix du jeu (achat en boutique)
---   {"kind": "ticket"}                  consommer un ticket a son nom
---   {"kind": "role", "value": "<id>"}   posseder ce role (ne consomme rien)
+-- A game now has a LIST of conditions, one of which is enough:
+--   {"kind": "free"}                    free access
+--   {"kind": "price"}                   pay the price of the game (shop purchase)
+--   {"kind": "ticket"}                  consume a ticket for this game
+--   {"kind": "role", "value": "<id>"}   have this role (consumes nothing)
 --
--- Une liste vide garde le comportement historique : payant si un prix est
--- defini, libre sinon. Aucun jeu existant ne change donc de comportement.
+-- An empty list keeps the historical behaviour: paid if a price is set, free
+-- otherwise. So no existing game changes its behaviour.
 ALTER TABLE casino_games ADD COLUMN access_json TEXT NOT NULL DEFAULT '[]';

@@ -14,7 +14,7 @@ class cmdutility(commands.Cog):
         self.db = db
         self._reminder_task = None
 
-    # --- rappels persistants ---
+    # --- persistent reminders ---
 
     def add_reminder(self, user_id, guild_id, channel_id, message, remind_at) -> int:
         self.db.execute(
@@ -71,7 +71,7 @@ class cmdutility(commands.Cog):
                 if is_outage(exc) and now - reminder["remind_at"] < RETRY_WINDOW_SECONDS:
                     self._restore_reminder(reminder)
                 else:
-                    print(f"[DEBUG] Rappel {reminder['id']} non envoyé: {exc}")
+                    print(f"[DEBUG] Reminder {reminder['id']} not sent: {exc}")
 
     def _restore_reminder(self, reminder):
         columns = ("id", "user_id", "guild_id", "channel_id", "message", "remind_at")
@@ -88,36 +88,36 @@ class cmdutility(commands.Cog):
             channel = guild.get_channel(reminder["channel_id"]) if guild else None
             if channel:
                 try:
-                    await channel.send(f"<@{reminder['user_id']}> ⏰ **Rappel:** {message}")
+                    await channel.send(f"<@{reminder['user_id']}> ⏰ **Reminder:** {message}")
                     return
                 except (discord.Forbidden, discord.HTTPException) as exc:
                     if is_outage(exc):
                         raise
         user = self.bot.get_user(reminder["user_id"]) or await self.bot.fetch_user(reminder["user_id"])
-        await user.send(f"⏰ **Rappel:** {message}")
+        await user.send(f"⏰ **Reminder:** {message}")
 
     @commands.command()
     async def rmd(self, ctx, duree: str, *, message: str):
         temps = duree[:-1]
         unite = duree[-1]
         if not temps.isdecimal():
-            await ctx.send("Format du rappel incorrect, veuillez utiliser les unités de temps telles que `d, h, m, s` pour votre rappel. Exemple : `,rmd 30m je vais dormir.`")
+            await ctx.send("Wrong reminder format, use time units such as `d, h, m, s` for your reminder. Example: `,rmd 30m go to bed`")
             return
         temps = int(temps)
         unites = {'s': 1, 'm': 60, 'h': 3600, 'd': 86400}
         if unite not in unites:
-            await ctx.send("Format du rappel incorrect, veuillez utiliser les unités de temps telles que `d, h, m, s` pour votre rappel. Exemple : `,rmd 30m je vais dormir.`")
+            await ctx.send("Wrong reminder format, use time units such as `d, h, m, s` for your reminder. Example: `,rmd 30m go to bed`")
             return
         retard = temps * unites[unite]
         remind_at = time.time() + retard
         self.add_reminder(ctx.author.id, ctx.guild.id if ctx.guild else None, ctx.channel.id, message, remind_at)
-        await ctx.send(f"Rappel enregistré, je vous enverrai **{message}** dans **{temps}{unite}.**")
+        await ctx.send(f"Reminder saved, I will send you **{message}** in **{temps}{unite}.**")
 
     @commands.command()
     async def reminders(self, ctx):
         rows = self.list_user_reminders(ctx.author.id)
         if not rows:
-            await ctx.send("Vous n'avez aucun rappel en attente.")
+            await ctx.send("You have no pending reminder.")
             return
         lines = []
         for row in rows:
@@ -128,9 +128,9 @@ class cmdutility(commands.Cog):
                 delay = f"{hours}h{minutes}m"
             else:
                 delay = f"{minutes}m{seconds}s"
-            lines.append(f"**[{row['id']}]** dans {delay} : {row['message']}")
+            lines.append(f"**[{row['id']}]** in {delay}: {row['message']}")
         embed = discord.Embed(
-            title="Rappels en attente",
+            title="Pending reminders",
             description="\n".join(lines),
             color=discord.Color.blurple(),
         )
@@ -138,10 +138,10 @@ class cmdutility(commands.Cog):
 
     @app_commands.command(name="reminders")
     async def reminders_slash(self, interaction: discord.Interaction):
-        """Affiche tous vos rappels en attente."""
+        """Show all your pending reminders."""
         rows = self.list_user_reminders(interaction.user.id)
         if not rows:
-            await interaction.response.send_message("Vous n'avez aucun rappel en attente.")
+            await interaction.response.send_message("You have no pending reminder.")
             return
         lines = []
         for row in rows:
@@ -152,9 +152,9 @@ class cmdutility(commands.Cog):
                 delay = f"{hours}h{minutes}m"
             else:
                 delay = f"{minutes}m{seconds}s"
-            lines.append(f"**[{row['id']}]** dans {delay} : {row['message']}")
+            lines.append(f"**[{row['id']}]** in {delay}: {row['message']}")
         embed = discord.Embed(
-            title="Rappels en attente",
+            title="Pending reminders",
             description="\n".join(lines),
             color=discord.Color.blurple(),
         )
@@ -166,65 +166,65 @@ class cmdutility(commands.Cog):
             "SELECT id FROM reminders WHERE id = ? AND user_id = ?", (reminder_id, ctx.author.id)
         )
         if row is None:
-            await ctx.send("Aucun rappel avec cet ID pour vous.")
+            await ctx.send("You have no reminder with this ID.")
             return
         self.delete_reminder(reminder_id)
-        await ctx.send(f"Rappel [{reminder_id}] annulé.")
+        await ctx.send(f"Reminder [{reminder_id}] cancelled.")
 
     @app_commands.command(name="rmcancel")
-    @app_commands.describe(reminder_id="L'ID du rappel à annuler (voir /reminders)")
+    @app_commands.describe(reminder_id="The ID of the reminder to cancel (see /reminders)")
     async def rmcancel_slash(self, interaction: discord.Interaction, reminder_id: int):
-        """Annule un de vos rappels en attente."""
+        """Cancel one of your pending reminders."""
         row = self.db.fetchone(
             "SELECT id FROM reminders WHERE id = ? AND user_id = ?", (reminder_id, interaction.user.id)
         )
         if row is None:
-            await interaction.response.send_message("Aucun rappel avec cet ID pour vous.")
+            await interaction.response.send_message("You have no reminder with this ID.")
             return
         self.delete_reminder(reminder_id)
-        await interaction.response.send_message(f"Rappel [{reminder_id}] annulé.")
+        await interaction.response.send_message(f"Reminder [{reminder_id}] cancelled.")
 
-    # --- autres utilitaires ---
+    # --- other utilities ---
 
     @commands.command()
     async def role_id(self, ctx, *, role_name):
         role = discord.utils.get(ctx.guild.roles, name=role_name)
         if role is not None:
-            await ctx.send(f"L'ID du rôle {role_name} est : {role.id}")
+            await ctx.send(f"The ID of the role {role_name} is: {role.id}")
         else:
-            await ctx.send(f"Le rôle {role_name} n'existe pas sur ce serveur.")
+            await ctx.send(f"The role {role_name} does not exist on this server.")
 
     @app_commands.command(name="role_id")
-    @app_commands.describe(role_name="Le nom exact du rôle")
+    @app_commands.describe(role_name="The exact name of the role")
     async def role_id_slash(self, interaction: discord.Interaction, role_name: str):
-        """Affiche l'ID d'un rôle."""
+        """Show the ID of a role."""
         role = discord.utils.get(interaction.guild.roles, name=role_name) if interaction.guild else None
         if role is not None:
-            await interaction.response.send_message(f"L'ID du rôle {role_name} est : {role.id}")
+            await interaction.response.send_message(f"The ID of the role {role_name} is: {role.id}")
         else:
-            await interaction.response.send_message(f"Le rôle {role_name} n'existe pas sur ce serveur.")
+            await interaction.response.send_message(f"The role {role_name} does not exist on this server.")
 
     @commands.command()
     async def role_name(self, ctx, role_id: int):
         role = discord.utils.get(ctx.guild.roles, id=role_id)
         if role is not None:
-            await ctx.send(f"Le nom du rôle avec l'ID {role_id} est : {role.name}")
+            await ctx.send(f"The name of the role with the ID {role_id} is: {role.name}")
         else:
-            await ctx.send(f"Aucun rôle n'a l'ID {role_id} sur ce serveur.")
+            await ctx.send(f"No role has the ID {role_id} on this server.")
 
     @commands.command()
     async def avatar(self, ctx, member: discord.Member = None):
         member = member or ctx.author
-        em = discord.Embed(description=f'● Voici la photo de profil de {member}', color=0x04ff00)
+        em = discord.Embed(description=f'● Here is the profile picture of {member}', color=0x04ff00)
         em.set_image(url=member.display_avatar.url)
         await ctx.send(embed=em)
 
     @app_commands.command(name="avatar")
-    @app_commands.describe(member="Le membre dont afficher l'avatar (vide = vous)")
+    @app_commands.describe(member="The member whose avatar to show (empty = you)")
     async def avatar_slash(self, interaction: discord.Interaction, member: discord.Member = None):
-        """Affiche la photo de profil d'un membre."""
+        """Show the profile picture of a member."""
         member = member or interaction.user
-        em = discord.Embed(description=f'● Voici la photo de profil de {member}', color=0x04ff00)
+        em = discord.Embed(description=f'● Here is the profile picture of {member}', color=0x04ff00)
         em.set_image(url=member.display_avatar.url)
         await interaction.response.send_message(embed=em)
 

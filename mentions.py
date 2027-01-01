@@ -1,4 +1,4 @@
-"""Qui le bot a le droit de notifier.
+"""Who the bot is allowed to notify.
 
 By default the bot pings members only: it repeats what members write (reminders,
 AI answers, error messages…), which must not notify everyone. A text written by an
@@ -11,7 +11,7 @@ MEMBERS_ONLY = discord.AllowedMentions(everyone=False, roles=False)
 
 
 def asked_by(template: str):
-    """Mentions voulues par un texte d'admin, lu avant remplacement de {name} et consorts."""
+    """Mentions an admin text asks for, read before {name} and the like are replaced."""
     template = template or ""
     return discord.AllowedMentions(
         everyone="@everyone" in template or "@here" in template,

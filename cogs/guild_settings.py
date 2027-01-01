@@ -55,37 +55,37 @@ class cmdguildsettings(commands.Cog):
             .replace("{count}", str(count))
         )
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def setwelcome(self, ctx, channel: discord.TextChannel = None, *, message: str = None):
-        """Configure le message de bienvenue : ,setwelcome #salon Texte {user} | ,setwelcome off"""
+        """Configure the welcome message: ,setwelcome #channel Text {user} | ,setwelcome off"""
         if channel is None and (message is None or message.strip().lower() == "off"):
             self.save_settings(ctx.guild.id, welcome_enabled=False)
             await ctx.send(t(self.db, "welcome_disabled", ctx.guild.id, ctx.author.id))
             return
         if channel is None or not message:
-            await ctx.send("Syntaxe : `,setwelcome #salon Votre message {user}` ou `,setwelcome off`")
+            await ctx.send("Usage: `,setwelcome #channel Your message {user}` or `,setwelcome off`")
             return
         self.save_settings(ctx.guild.id, welcome_enabled=True, welcome_channel_id=channel.id, welcome_message=message)
         await ctx.send(t(self.db, "welcome_set", ctx.guild.id, ctx.author.id) + f"\n{t(self.db, 'welcome_placeholders', ctx.guild.id, ctx.author.id)}")
 
     @commands.command()
     async def setleave(self, ctx, channel: discord.TextChannel = None, *, message: str = None):
-        """Configure le message de départ : ,setleave #salon Texte {user} | ,setleave off"""
+        """Configure the leave message: ,setleave #channel Text {user} | ,setleave off"""
         if channel is None and (message is None or message.strip().lower() == "off"):
             self.save_settings(ctx.guild.id, leave_enabled=False)
             await ctx.send(t(self.db, "leave_disabled", ctx.guild.id, ctx.author.id))
             return
         if channel is None or not message:
-            await ctx.send("Syntaxe : `,setleave #salon Votre message {user}` ou `,setleave off`")
+            await ctx.send("Usage: `,setleave #channel Your message {user}` or `,setleave off`")
             return
         self.save_settings(ctx.guild.id, leave_enabled=True, leave_channel_id=channel.id, leave_message=message)
         await ctx.send(t(self.db, "leave_set", ctx.guild.id, ctx.author.id) + f"\n{t(self.db, 'welcome_placeholders', ctx.guild.id, ctx.author.id)}")
 
     @commands.command()
     async def welcomeconfig(self, ctx):
-        """Affiche la configuration des messages de bienvenue/départ."""
+        """Show the configuration of the welcome/leave messages."""
         settings = self.get_settings(ctx.guild.id)
         embed = discord.Embed(
             title=t(self.db, "welcome_config_title", ctx.guild.id, ctx.author.id),
@@ -104,7 +104,7 @@ class cmdguildsettings(commands.Cog):
             )
         await ctx.send(embed=embed)
 
-    # --- écouteurs ---
+    # --- listeners ---
 
     @commands.Cog.listener()
     async def on_member_join(self, member):

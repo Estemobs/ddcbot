@@ -107,7 +107,7 @@
     <a href="/guild/{{ gid }}" class="hide-sm">{{ gi.name or t('nav.server', id=gid) }}</a>
     {% endif %}
     <span class="sep hide-sm">/</span>
-    {# Par defaut : le titre de la page, sans le suffixe " - Serveur X" deja affiche avant #}
+    {# By default: the page title, without the " - Server X" suffix already shown before #}
     <span class="current">{% block crumb %}{{ (self.title()|string|trim).split(' - ')[0] }}{% endblock %}</span>
   </div>
   <div class="topbar-actions">
@@ -145,7 +145,7 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeNav();
   });
-  // Garde le lien actif visible dans une nav longue.
+  // Keep the active link visible in a long nav.
   (function () {
     var active = document.querySelector('.sidebar nav a.active');
     if (active) active.scrollIntoView({ block: 'nearest' });

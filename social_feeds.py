@@ -1,19 +1,19 @@
-"""Analyse des sources d'alertes sociales, sans cle d'API ni dependance externe.
+"""Parsing of the social alert sources, with no API key nor external dependency.
 
-Quatre sources, toutes accessibles publiquement :
+Four sources, all publicly accessible:
 
-- ``youtube``  flux Atom officiel ``/feeds/videos.xml?channel_id=UC...``
-- ``reddit``   flux Atom ``/r/<sub>/new.rss`` (le ``.json`` de Reddit renvoie 403
-               depuis un hebergeur, contrairement au flux RSS)
-- ``rss``      n'importe quel flux RSS 2.0 ou Atom, ce qui couvre les podcasts
-- ``kick``     ``kick.com/api/v2/channels/<slug>``, public et sans jeton
+- ``youtube``  official Atom feed ``/feeds/videos.xml?channel_id=UC...``
+- ``reddit``   Atom feed ``/r/<sub>/new.rss`` (Reddit's ``.json`` returns 403
+               from a hosting provider, unlike the RSS feed)
+- ``rss``      any RSS 2.0 or Atom feed, which covers podcasts
+- ``kick``     ``kick.com/api/v2/channels/<slug>``, public and without a token
 
-Le parsing vit ici, sans discord.py ni reseau : il se teste sur des flux figes.
-Les appels HTTP et l'affichage restent dans le cog.
+The parsing lives here, without discord.py nor network: it is tested on frozen
+feeds. The HTTP calls and the display stay in the cog.
 """
 
 import re
-import xml.etree.ElementTree as ET  # types et ParseError uniquement
+import xml.etree.ElementTree as ET  # types and ParseError only
 
 from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import fromstring as safe_fromstring
@@ -24,23 +24,23 @@ MEDIA_NS = "http://search.yahoo.com/mrss/"
 
 KINDS = ("youtube", "reddit", "rss", "kick")
 
-# Un identifiant de chaine YouTube commence toujours par UC et fait 24 caracteres.
+# A YouTube channel id always starts with UC and is 24 characters long.
 YT_CHANNEL_ID_RE = re.compile(r"^UC[\w-]{22}$")
 
-# Sur une page de chaine, plusieurs endroits contiennent un identifiant, mais un
-# seul designe la chaine affichee. "channelId" apparait aussi dans les videos
-# recommandees, et arrive souvent AVANT dans le document : s'y fier renvoie une
-# chaine tierce. On lit donc en priorite le lien du flux RSS, puis externalId.
+# On a channel page, several places contain an id, but only one points to the
+# displayed channel. "channelId" also appears in the recommended videos, often
+# EARLIER in the document: trusting it returns someone else's channel. So the
+# link of the RSS feed is read first, then externalId.
 YT_CHANNEL_ID_PATTERNS = (
-    re.compile(r"channel_id=(UC[\w-]{22})"),          # <link rel="alternate"> du flux
-    re.compile(r'"externalId":"(UC[\w-]{22})"'),      # metadonnees de la chaine
+    re.compile(r"channel_id=(UC[\w-]{22})"),          # <link rel="alternate"> of the feed
+    re.compile(r'"externalId":"(UC[\w-]{22})"'),      # channel metadata
     re.compile(r'"browseId":"(UC[\w-]{22})"'),
     re.compile(r"youtube\.com/channel/(UC[\w-]{22})"),
 )
 
 
 class FeedItem:
-    """Element publie, normalise quelle que soit la source."""
+    """Published item, normalised whatever the source."""
 
     __slots__ = ("uid", "title", "url", "author", "published", "thumbnail")
 
@@ -65,7 +65,7 @@ def _text(node, path, ns=None):
 
 
 def feed_url(kind: str, target: str) -> str:
-    """URL a interroger pour une source donnee."""
+    """URL to query for a given source."""
     target = (target or "").strip()
     if kind == "youtube":
         return f"https://www.youtube.com/feeds/videos.xml?channel_id={target}"
@@ -74,14 +74,14 @@ def feed_url(kind: str, target: str) -> str:
         return f"https://www.reddit.com/r/{sub}/new.rss?limit=10"
     if kind == "kick":
         return f"https://kick.com/api/v2/channels/{target.lower()}"
-    return target  # 'rss' : l'URL est fournie telle quelle
+    return target  # 'rss': the URL is given as is
 
 
 def extract_youtube_channel_id(text: str):
-    """Identifiant de chaine, depuis un ID deja valide ou le HTML d'une page.
+    """Channel id, from an already valid ID or the HTML of a page.
 
-    YouTube n'expose pas de resolution @pseudo -> UC... sans cle ; en revanche
-    la page publique de la chaine contient l'identifiant en clair.
+    YouTube offers no @handle -> UC... resolution without a key, but the public
+    page of the channel contains the id in plain text.
     """
     text = (text or "").strip()
     if YT_CHANNEL_ID_RE.match(text):
@@ -94,7 +94,7 @@ def extract_youtube_channel_id(text: str):
 
 
 def parse_atom(body: str) -> list:
-    """Flux Atom (YouTube, Reddit). Renvoie les elements du plus recent au plus ancien."""
+    """Atom feed (YouTube, Reddit). Returns the items from newest to oldest."""
     root = safe_fromstring(body)
     ns = {"a": ATOM_NS, "yt": YT_NS, "m": MEDIA_NS}
     items = []
@@ -120,7 +120,7 @@ def parse_atom(body: str) -> list:
 
 
 def parse_rss(body: str) -> list:
-    """Flux RSS 2.0 (podcasts et la majorite des blogs)."""
+    """RSS 2.0 feed (podcasts and most blogs)."""
     root = safe_fromstring(body)
     channel = root.find("channel")
     if channel is None:
@@ -146,11 +146,11 @@ def parse_rss(body: str) -> list:
 
 
 def parse_feed(body: str) -> list:
-    """Detecte Atom ou RSS et delegue. Renvoie [] si le corps n'est pas un flux."""
+    """Detect Atom or RSS and delegate. Returns [] if the body is not a feed."""
     try:
         root = safe_fromstring(body)
     except (ET.ParseError, DefusedXmlException):
-        # Corps invalide, ou XML piege (entites, DTD) : on ignore le flux.
+        # Invalid body, or booby-trapped XML (entities, DTD): the feed is ignored.
         return []
     tag = root.tag.rsplit("}", 1)[-1].lower()
     if tag == "feed":
@@ -161,7 +161,7 @@ def parse_feed(body: str) -> list:
 
 
 def parse_kick(payload: dict):
-    """Direct Kick en cours, ou None si la chaine est hors ligne ou inconnue."""
+    """Current Kick stream, or None if the channel is offline or unknown."""
     if not isinstance(payload, dict):
         return None
     livestream = payload.get("livestream")
@@ -177,7 +177,7 @@ def parse_kick(payload: dict):
         thumbnail = raw_thumbnail
     return FeedItem(
         uid=str(livestream.get("id") or slug),
-        title=livestream.get("session_title") or "En direct",
+        title=livestream.get("session_title") or "Live",
         url=f"https://kick.com/{slug}",
         author=user.get("username") or slug,
         published=str(livestream.get("start_time") or ""),
@@ -186,10 +186,10 @@ def parse_kick(payload: dict):
 
 
 def new_items(items: list, last_uid, limit: int = 3) -> list:
-    """Elements publies depuis `last_uid`, du plus ancien au plus recent.
+    """Items published since `last_uid`, from oldest to newest.
 
-    Sans repere connu on ne renvoie rien : au premier passage sur une source,
-    annoncer tout l'historique inonderait le salon.
+    Without a known marker nothing is returned: on the first pass on a source,
+    announcing the whole history would flood the channel.
     """
     if not items:
         return []

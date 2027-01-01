@@ -27,7 +27,7 @@ def _cog():
 
 
 class TestMetrics(unittest.TestCase):
-    """Chaque compteur doit savoir se lire, meme quand le membre n'a rien fait."""
+    """Every counter must be readable, even when the member has done nothing."""
 
     def setUp(self):
         self.cog = _cog()
@@ -108,7 +108,7 @@ class TestAchievements(unittest.TestCase):
 
     def test_unknown_reward_is_refused(self):
         with self.assertRaises(engine.AutomationError):
-            self.cog.create_achievement(GUILD, "X", "messages", 1, "licorne")
+            self.cog.create_achievement(GUILD, "X", "messages", 1, "unicorn")
 
     def test_goal_is_at_least_one(self):
         self.cog.create_achievement(GUILD, "Zero", "messages", 0)
@@ -139,11 +139,11 @@ class TestAutomationActions(unittest.TestCase):
                          [{"kind": "send_message", "value": "hey", "target": "1"}])
 
     def test_unknown_action_kinds_are_dropped(self):
-        raw = json.dumps([{"kind": "lancer_les_missiles"}, {"kind": "add_money", "value": "5"}])
+        raw = json.dumps([{"kind": "launch_the_missiles"}, {"kind": "add_money", "value": "5"}])
         self.assertEqual([a["kind"] for a in parse_actions(raw)], ["add_money"])
 
     def test_broken_json_yields_nothing(self):
-        for raw in ("{casse", "", None, "42", '"texte"'):
+        for raw in ("{broken", "", None, "42", '"text"'):
             with self.subTest(raw=raw):
                 self.assertEqual(parse_actions(raw), [])
 
@@ -155,7 +155,7 @@ class TestAutomationActions(unittest.TestCase):
 class TestAutomationValidation(unittest.TestCase):
     def _rule(self, **overrides):
         rule = {"event": "member_join", "match_type": "any", "match_value": "",
-                "actions_json": json.dumps([{"kind": "send_dm", "value": "salut"}])}
+                "actions_json": json.dumps([{"kind": "send_dm", "value": "hello"}])}
         rule.update(overrides)
         return rule
 
@@ -166,11 +166,11 @@ class TestAutomationValidation(unittest.TestCase):
         self.assertTrue(validate_automation(self._rule(event="explosion")))
 
     def test_unknown_match_type_is_reported(self):
-        self.assertTrue(validate_automation(self._rule(match_type="peut-etre")))
+        self.assertTrue(validate_automation(self._rule(match_type="maybe")))
 
     def test_broken_regex_is_reported(self):
         problems = validate_automation(self._rule(match_type="regex", match_value="[a-"))
-        self.assertTrue(any("reguliere" in p for p in problems))
+        self.assertTrue(any("regular" in p for p in problems))
 
     def test_a_rule_without_actions_is_reported(self):
         self.assertTrue(validate_automation(self._rule(actions_json="[]")))
@@ -178,12 +178,12 @@ class TestAutomationValidation(unittest.TestCase):
 
 class TestAutomationMatching(unittest.TestCase):
     def test_any_always_matches(self):
-        self.assertTrue(matches({"match_type": "any"}, text="peu importe"))
+        self.assertTrue(matches({"match_type": "any"}, text="whatever"))
 
     def test_contains_is_case_insensitive(self):
-        rule = {"match_type": "contains", "match_value": "Bonjour"}
-        self.assertTrue(matches(rule, text="eh bonjour toi"))
-        self.assertFalse(matches(rule, text="salut"))
+        rule = {"match_type": "contains", "match_value": "Hello"}
+        self.assertTrue(matches(rule, text="oh hello you"))
+        self.assertFalse(matches(rule, text="goodbye"))
 
     def test_equals_ignores_surrounding_spaces(self):
         rule = {"match_type": "equals", "match_value": "ping"}
@@ -230,9 +230,9 @@ class TestAutomationCooldown(unittest.TestCase):
 class TestRender(unittest.TestCase):
     def test_variables_are_substituted(self):
         self.assertEqual(
-            render("Salut {user}, bienvenue sur {server} !",
-                   {"user": "<@7>", "server": "Chez moi"}),
-            "Salut <@7>, bienvenue sur Chez moi !",
+            render("Hello {user}, welcome to {server} !",
+                   {"user": "<@7>", "server": "My place"}),
+            "Hello <@7>, welcome to My place !",
         )
 
     def test_unknown_variables_are_left_alone(self):
@@ -248,8 +248,8 @@ class TestAutomationStorage(unittest.TestCase):
         self.cog = _cog()
         self.cog.db.execute(
             "INSERT INTO automations (guild_id, name, event, actions_json) VALUES (?, ?, ?, ?)",
-            (GUILD, "Accueil", "member_join",
-             json.dumps([{"kind": "send_dm", "value": "salut"}])),
+            (GUILD, "Welcome rule", "member_join",
+             json.dumps([{"kind": "send_dm", "value": "hello"}])),
         )
 
     def test_rules_are_filtered_by_event(self):
@@ -278,9 +278,9 @@ class TestWelcomePanel(unittest.TestCase):
     def test_greeting_variables(self):
         cfg = self.cog.get_welcome_panel(GUILD)
         text = render(cfg["greet_template"],
-                      {"user": "<@7>", "server": "Chez moi", "count": 42})
+                      {"user": "<@7>", "server": "My place", "count": 42})
         self.assertIn("<@7>", text)
-        self.assertIn("Chez moi", text)
+        self.assertIn("My place", text)
         self.assertIn("42", text)
 
 

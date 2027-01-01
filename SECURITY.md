@@ -1,11 +1,11 @@
-# Sécurité
+# Security
 
-DDCBot manipule des données de serveurs Discord (modération, économie, logs). Les jetons et données sensibles ne doivent jamais être commités.
+DDCBot handles data of Discord servers (moderation, economy, logs). Tokens and sensitive data must never be committed.
 
-## Signaler une vulnérabilité
+## Reporting a vulnerability
 
-- Ne publiez **pas** la vulnérabilité dans une issue publique.
-- Utilisez la [signalisation privée de vulnérabilité GitHub](https://github.com/Estemobs/ddcbot/security/advisories) (Security tab → Report a vulnerability).
-- Pour les problèmes sensibles, contactez directement le mainteneur via Discord.
+- Do **not** publish the vulnerability in a public issue.
+- Use the [GitHub private vulnerability reporting](https://github.com/Estemobs/ddcbot/security/advisories) (Security tab → Report a vulnerability).
+- For sensitive problems, contact the maintainer directly on Discord.
 
-Vous recevrez un accusé de réception sous quelques jours. Merci de ne pas exploiter la faille et de donner un délai raisonnable avant toute divulgation.
+You will receive an acknowledgement within a few days. Please do not exploit the flaw and allow a reasonable time before any disclosure.

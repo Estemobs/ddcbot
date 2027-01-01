@@ -118,13 +118,13 @@ document.addEventListener('DOMContentLoaded', function() {
         tbody.appendChild(tr);
       });
     })
-    .catch(err => console.error('Erreur chargement logs d\'erreur:', err));
+    .catch(err => console.error('Could not load the error logs:', err));
 });
 
 function copyErrorDetails(id, errorMessage, traceback) {
-  const fullDetails = 'Erreur ID: ' + id + '\nCommande: N/A\nMessage d\'erreur: ' + errorMessage + '\\nTraceback:\\n' + traceback;
+  const fullDetails = 'Error ID: ' + id + '\nCommand: N/A\nError message: ' + errorMessage + '\\nTraceback:\\n' + traceback;
   navigator.clipboard.writeText(fullDetails).then(function() {
-    showCopyStatus('Copie reussie !');
+    showCopyStatus('Copied!');
   }, function(err) {
     fallbackCopyTextToClipboard(fullDetails);
   });
@@ -142,10 +142,10 @@ function fallbackCopyTextToClipboard(text) {
   try {
     document.execCommand('copy');
   } catch (err) {
-    console.error('Impossible de copier:', err);
+    console.error('Could not copy:', err);
   }
   document.body.removeChild(textArea);
-  showCopyStatus('Copie reussie !');
+  showCopyStatus('Copied!');
 }
 
 function copyAllErrorDetails() {
@@ -153,7 +153,7 @@ function copyAllErrorDetails() {
   const tb = document.getElementById('traceback-input').value;
   const full = msg + '\\n\\nTraceback:\\n' + tb;
   navigator.clipboard.writeText(full).then(function() {
-    showCopyStatus('Copie reussie !');
+    showCopyStatus('Copied!');
   }, function(err) {
     fallbackCopyTextToClipboard(full);
   });

@@ -10,16 +10,16 @@ from pathlib import Path
 
 COGS_DIR = Path(__file__).resolve().parent.parent / "cogs"
 
-# Fragments francais qui n'ont rien a faire dans un NOM de commande. Le francais
-# reste dans les reponses du bot et dans l'interface web, pas dans ce que
-# l'utilisateur tape.
+# French fragments that have no place in a command NAME. French lives in
+# the translation dictionaries, not in what
+# the user types.
 FRENCH_FRAGMENTS = (
     "anniv", "vocal", "achet", "boutique", "succes", "quete", "accueil",
     "alerte", "inventaire", "paye", "devoir", "jeux", "aide", "langue",
     "argent", "travail", "supprim", "ajout", "parametre",
 )
 
-# Mots anglais dont un fragment francais est un sous-mot : faux positifs.
+# English words that contain a French fragment: false positives.
 ALLOWED = {"games", "game", "gameaccess", "gamelots", "gamepanel", "addgame",
            "deletegame", "leaderboard", "clean_leaderboard"}
 
@@ -30,7 +30,7 @@ COMMAND_RE = re.compile(
 
 
 def declared_commands():
-    """(fichier, nom effectif, alias) pour chaque commande du bot."""
+    """(file, effective name, aliases) for every command of the bot."""
     found = []
     for path in sorted(COGS_DIR.glob("*.py")):
         source = path.read_text()
@@ -51,7 +51,7 @@ class TestCommandNamesAreEnglish(unittest.TestCase):
         self.commands = declared_commands()
 
     def test_the_bot_actually_declares_commands(self):
-        """Garde-fou : si le parsing casse, les tests suivants passeraient a vide."""
+        """Safeguard: if the parsing breaks, the following tests would pass on nothing."""
         self.assertGreater(len(self.commands), 100)
 
     def test_no_command_name_is_french(self):
@@ -63,7 +63,7 @@ class TestCommandNamesAreEnglish(unittest.TestCase):
                 if fragment in name.lower():
                     offenders.append(f"{filename}: ,{name}")
                     break
-        self.assertEqual(offenders, [], "noms de commandes en francais")
+        self.assertEqual(offenders, [], "command names in French")
 
     def test_no_alias_is_french(self):
         offenders = []
@@ -75,15 +75,15 @@ class TestCommandNamesAreEnglish(unittest.TestCase):
                     if fragment in alias.lower():
                         offenders.append(f"{filename}: ,{name} (alias {alias})")
                         break
-        self.assertEqual(offenders, [], "alias de commandes en francais")
+        self.assertEqual(offenders, [], "command aliases in French")
 
     def test_expected_commands_matches_what_is_declared(self):
-        """EXPECTED_COMMANDS doit suivre les renommages, sinon selftest ment."""
+        """EXPECTED_COMMANDS must follow renames, otherwise selftest lies."""
         from cogs.diagnostics import EXPECTED_COMMANDS
         declared = {name for _, name, _ in self.commands}
-        # Les sous-commandes de groupe portent un nom qualifie, hors de ce test.
+        # Group subcommands have a qualified name, out of scope for this test.
         missing = declared - EXPECTED_COMMANDS - {"list", "enable", "disable", "reload"}
-        self.assertEqual(missing, set(), "commandes declarees mais non attendues")
+        self.assertEqual(missing, set(), "commands declared but not expected")
 
     def test_admin_commands_all_exist(self):
         from admin import ADMIN_COMMANDS
@@ -92,17 +92,18 @@ class TestCommandNamesAreEnglish(unittest.TestCase):
         self.assertEqual(unknown, set())
 
 
-class TestFrenchStaysInTheOutput(unittest.TestCase):
-    """Le francais doit rester dans ce que le bot repond, pas dans ce qu'on tape."""
+class TestRepliesAreInEnglish(unittest.TestCase):
+    """Inline replies and docstrings are in English; French comes from i18n."""
 
-    def test_replies_are_still_in_french(self):
+    def test_replies_are_in_english(self):
         source = (COGS_DIR / "boutique.py").read_text()
-        self.assertIn("Achat effectué", source)
-        self.assertIn("quantité", source)
+        self.assertIn("Purchase completed", source)
+        self.assertNotIn("Achat", source)
 
-    def test_docstrings_still_document_in_french(self):
+    def test_docstrings_are_in_english(self):
         source = (COGS_DIR / "birthdays.py").read_text()
-        self.assertIn("anniversaire", source.lower())
+        self.assertIn("birthday", source.lower())
+        self.assertNotIn("anniversaire", source.lower())
 
 
 if __name__ == "__main__":

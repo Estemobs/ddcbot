@@ -1,21 +1,21 @@
-"""Integration Steam, sans aucune cle d'API.
+"""Steam integration, without any API key.
 
-Steam expose deux points d'acces publics qui suffisent, et qui ne demandent
-ni cle ni compte developpeur :
+Steam exposes two public access points which are enough, and which need neither a
+key nor a developer account:
 
-- ``https://steamcommunity.com/id/<pseudo>?xml=1`` renvoie le profil en XML,
-  dont le SteamID64 ;
+- ``https://steamcommunity.com/id/<username>?xml=1`` returns the profile as XML,
+  including the SteamID64;
 - ``https://steamcommunity.com/inventory/<steamid>/<appid>/<contextid>``
-  renvoie l'inventaire en JSON, tant que le profil est public.
+  returns the inventory as JSON, as long as the profile is public.
 
-L'ancienne version passait par api.steampowered.com, qui exige une cle Steam Web
-stockee par serveur. La colonne `steam_config.api_key` reste en base pour ne
-rien casser, mais plus rien ne la lit.
+The old version used api.steampowered.com, which requires a Steam Web key stored
+per server. The `steam_config.api_key` column stays in the database to avoid
+breaking anything, but nothing reads it any more.
 
-Commandes :
-  ,steaminv <pseudo|id>   — affiche l'inventaire CS2/CS:GO d'un utilisateur
-  ,steamid <pseudo>       — resout un pseudo en SteamID64
-  ,steamconfig            — rappelle qu'aucune configuration n'est necessaire
+Commands:
+  ,steaminv <username|id> — shows the CS2/CS:GO inventory of a user
+  ,steamid <username>     — resolves a username to a SteamID64
+  ,steamconfig            — reminds that no configuration is needed
 """
 
 from __future__ import annotations
@@ -31,10 +31,10 @@ from cogs.i18n import t
 STEAM_APP_CSGO = 730
 STEAM_CONTEXT_2 = 2
 STEAM_ID_RE = re.compile(r"\d{17}")
-# Le profil XML expose le SteamID64 sans authentification.
+# The XML profile exposes the SteamID64 without authentication.
 STEAM_ID64_RE = re.compile(r"<steamID64>(\d{17})</steamID64>")
 
-# steamcommunity refuse les requetes sans navigateur identifiable.
+# steamcommunity refuses requests without an identifiable browser.
 BROWSER_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -45,7 +45,7 @@ BROWSER_HEADERS = {
 
 
 def _clean_steam_username(name: str) -> str:
-    """Accepte un pseudo, une URL de profil complete ou un SteamID64."""
+    """Accept a username, a full profile URL or a SteamID64."""
     name = name.strip().strip("/")
     for prefix in ("https://steamcommunity.com/id/", "https://steamcommunity.com/profiles/",
                    "steamcommunity.com/id/", "steamcommunity.com/profiles/"):
@@ -56,7 +56,7 @@ def _clean_steam_username(name: str) -> str:
 
 
 class cmdsteam(commands.Cog):
-    """Cog d'integration Steam (sans cle d'API)."""
+    """Steam integration cog (without API key)."""
 
     def __init__(self, bot, db):
         self.bot = bot
@@ -72,10 +72,10 @@ class cmdsteam(commands.Cog):
         if self._session is not None and not self._session.closed:
             await self._session.close()
 
-    # --- acces Steam, endpoints publics ---
+    # --- Steam access, public endpoints ---
 
     async def resolve_vanity(self, vanity: str) -> str | None:
-        """Resout un pseudo en SteamID64 via le profil XML public."""
+        """Resolve a username to a SteamID64 through the public XML profile."""
         if STEAM_ID_RE.fullmatch(vanity):
             return vanity
         session = await self._http()
@@ -92,7 +92,7 @@ class cmdsteam(commands.Cog):
 
     async def fetch_inventory(self, steam_id: str, appid: int = STEAM_APP_CSGO,
                               contextid: int = STEAM_CONTEXT_2) -> list[dict]:
-        """Inventaire public d'un joueur. Liste vide si le profil est prive."""
+        """Public inventory of a player. Empty list if the profile is private."""
         session = await self._http()
         url = f"https://steamcommunity.com/inventory/{steam_id}/{appid}/{contextid}"
         try:
@@ -106,8 +106,8 @@ class cmdsteam(commands.Cog):
         if not isinstance(data, dict):
             return []
 
-        # `assets` porte les quantites, `descriptions` les noms lisibles ; la
-        # jointure se fait sur (classid, instanceid).
+        # `assets` holds the quantities, `descriptions` the readable names; they are
+        # joined on (classid, instanceid).
         descriptions = {
             (d.get("classid"), d.get("instanceid")): d
             for d in data.get("descriptions") or []
@@ -121,16 +121,16 @@ class cmdsteam(commands.Cog):
             })
         return items
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def steamconfig(self, ctx):
-        """Steam ne demande plus aucune configuration."""
+        """Steam no longer needs any configuration."""
         await ctx.send(t(self.db, "steam_no_config_needed", ctx.guild.id, ctx.author.id))
 
     @commands.command()
     async def steaminv(self, ctx, *, username: str):
-        """Affiche l'inventaire CS2/CS:GO d'un utilisateur Steam."""
+        """Show the CS2/CS:GO inventory of a Steam user."""
         username = _clean_steam_username(username)
 
         await ctx.send(t(self.db, "steam_resolving", ctx.guild.id, ctx.author.id))
@@ -162,7 +162,7 @@ class cmdsteam(commands.Cog):
 
     @commands.command()
     async def steamid(self, ctx, *, username: str):
-        """Resout un pseudo Steam en SteamID64."""
+        """Resolve a Steam username to a SteamID64."""
         username = _clean_steam_username(username)
         steam_id = await self.resolve_vanity(username)
         if steam_id is None:

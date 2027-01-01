@@ -67,7 +67,7 @@
 {% endif %}
 
 <script>
-  // Les horodatages sont stockes en epoch : rendu dans le fuseau du navigateur.
+  // The timestamps are stored as epoch: rendered in the browser's timezone.
   document.querySelectorAll('time.ts').forEach(function (el) {
     var ts = parseInt(el.getAttribute('datetime'), 10);
     if (!isNaN(ts)) el.textContent = new Date(ts * 1000).toLocaleString();

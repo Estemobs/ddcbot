@@ -56,56 +56,56 @@ class TestNotes(unittest.TestCase):
 
 
 class TestNotesAreScopedPerGuild(unittest.TestCase):
-    """Les notes sont scopees par serveur depuis la migration 0010."""
+    """Notes are scoped by server since migration 0010."""
 
     def setUp(self):
         self.cog = _make_cog()
 
     def test_note_invisible_from_another_guild(self):
-        self.cog.set_note(GUILD, "regles", "contenu")
-        self.assertIsNone(self.cog.get_note(OTHER_GUILD, "regles"))
+        self.cog.set_note(GUILD, "rules", "content")
+        self.assertIsNone(self.cog.get_note(OTHER_GUILD, "rules"))
         self.assertEqual(self.cog.list_notes(OTHER_GUILD), [])
 
     def test_same_title_holds_distinct_content_per_guild(self):
-        self.cog.set_note(GUILD, "regles", "ici")
-        self.cog.set_note(OTHER_GUILD, "regles", "la-bas")
-        self.assertEqual(self.cog.get_note(GUILD, "regles"), "ici")
-        self.assertEqual(self.cog.get_note(OTHER_GUILD, "regles"), "la-bas")
+        self.cog.set_note(GUILD, "rules", "here")
+        self.cog.set_note(OTHER_GUILD, "rules", "there")
+        self.assertEqual(self.cog.get_note(GUILD, "rules"), "here")
+        self.assertEqual(self.cog.get_note(OTHER_GUILD, "rules"), "there")
 
     def test_delete_only_affects_its_guild(self):
-        self.cog.set_note(GUILD, "regles", "ici")
-        self.cog.set_note(OTHER_GUILD, "regles", "la-bas")
-        self.cog.delete_note(GUILD, "regles")
-        self.assertEqual(self.cog.get_note(OTHER_GUILD, "regles"), "la-bas")
+        self.cog.set_note(GUILD, "rules", "here")
+        self.cog.set_note(OTHER_GUILD, "rules", "there")
+        self.cog.delete_note(GUILD, "rules")
+        self.assertEqual(self.cog.get_note(OTHER_GUILD, "rules"), "there")
 
 
 class TestLegacyGlobalNotes(unittest.TestCase):
-    """Notes d'avant la migration (guild_id 0) : lisibles partout, en repli."""
+    """Notes from before the migration (guild_id 0): readable everywhere, as a fallback."""
 
     def setUp(self):
         self.cog = _make_cog()
         self.cog.db.execute(
-            "INSERT INTO notes (guild_id, title, content) VALUES (0, 'ancienne', 'globale')"
+            "INSERT INTO notes (guild_id, title, content) VALUES (0, 'legacy', 'global')"
         )
 
     def test_readable_from_any_guild(self):
-        self.assertEqual(self.cog.get_note(GUILD, "ancienne"), "globale")
-        self.assertEqual(self.cog.get_note(OTHER_GUILD, "ancienne"), "globale")
+        self.assertEqual(self.cog.get_note(GUILD, "legacy"), "global")
+        self.assertEqual(self.cog.get_note(OTHER_GUILD, "legacy"), "global")
 
     def test_listed_alongside_guild_notes(self):
-        self.cog.set_note(GUILD, "locale", "x")
-        self.assertEqual(self.cog.list_notes(GUILD), ["ancienne", "locale"])
+        self.cog.set_note(GUILD, "local", "x")
+        self.assertEqual(self.cog.list_notes(GUILD), ["legacy", "local"])
 
     def test_guild_note_shadows_legacy_one(self):
-        self.cog.set_note(GUILD, "ancienne", "version du serveur")
-        self.assertEqual(self.cog.get_note(GUILD, "ancienne"), "version du serveur")
-        self.assertEqual(self.cog.get_note(OTHER_GUILD, "ancienne"), "globale")
+        self.cog.set_note(GUILD, "legacy", "server version")
+        self.assertEqual(self.cog.get_note(GUILD, "legacy"), "server version")
+        self.assertEqual(self.cog.get_note(OTHER_GUILD, "legacy"), "global")
 
     def test_deleting_shadow_falls_back_to_legacy(self):
-        self.cog.set_note(GUILD, "ancienne", "version du serveur")
-        self.assertTrue(self.cog.delete_note(GUILD, "ancienne"))
-        self.assertEqual(self.cog.get_note(GUILD, "ancienne"), "globale")
+        self.cog.set_note(GUILD, "legacy", "server version")
+        self.assertTrue(self.cog.delete_note(GUILD, "legacy"))
+        self.assertEqual(self.cog.get_note(GUILD, "legacy"), "global")
 
     def test_legacy_note_can_be_deleted_without_a_shadow(self):
-        self.assertTrue(self.cog.delete_note(GUILD, "ancienne"))
-        self.assertIsNone(self.cog.get_note(OTHER_GUILD, "ancienne"))
+        self.assertTrue(self.cog.delete_note(GUILD, "legacy"))
+        self.assertIsNone(self.cog.get_note(OTHER_GUILD, "legacy"))

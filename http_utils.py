@@ -1,4 +1,4 @@
-"""Helpers HTTP async base sur aiohttp (evite de bloquer la boucle d'evenements)."""
+"""Async HTTP helpers based on aiohttp (avoids blocking the event loop)."""
 
 import aiohttp
 

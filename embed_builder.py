@@ -1,10 +1,10 @@
-"""Construction des messages Embed a partir des donnees stockees.
+"""Builds Embed messages from the stored data.
 
-Sans discord.py : les regles et les limites de Discord sont ici, testables a
-sec, et le dashboard s'en sert pour valider un embed avant enregistrement.
+Without discord.py: the rules and the limits of Discord are here, can be tested
+on their own, and the dashboard uses them to validate an embed before saving it.
 
-Les limites viennent de l'API Discord : depassees, l'envoi est refuse avec une
-erreur peu lisible, d'ou la validation en amont.
+The limits come from the Discord API: beyond them, the message is refused with an
+error that is hard to read, hence the validation beforehand.
 """
 
 import json
@@ -27,7 +27,7 @@ DEFAULT_COLOR = 0x5865F2
 
 
 def parse_color(value) -> int:
-    """Couleur en entier. Retombe sur le bleu Discord si la valeur est invalide."""
+    """Colour as an integer. Falls back to the Discord blue if the value is invalid."""
     if isinstance(value, int):
         return value & 0xFFFFFF
     match = HEX_COLOR_RE.match(str(value or "").strip())
@@ -35,7 +35,7 @@ def parse_color(value) -> int:
 
 
 def parse_fields(raw) -> list:
-    """Champs de l'embed : [{name, value, inline}]. Tolere un JSON casse."""
+    """Fields of the embed: [{name, value, inline}]. Tolerates broken JSON."""
     if isinstance(raw, list):
         candidate = raw
     else:
@@ -52,7 +52,7 @@ def parse_fields(raw) -> list:
         name = str(entry.get("name") or "").strip()
         value = str(entry.get("value") or "").strip()
         if not name or not value:
-            continue  # Discord refuse un champ dont un cote est vide
+            continue  # Discord refuses a field with one empty side
         fields.append({
             "name": name[:LIMITS["field_name"]],
             "value": value[:LIMITS["field_value"]],
@@ -62,7 +62,7 @@ def parse_fields(raw) -> list:
 
 
 def total_length(embed: dict) -> int:
-    """Longueur cumulee, telle que Discord la compte pour sa limite de 6000."""
+    """Total length, as Discord counts it for its limit of 6000."""
     total = sum(len(str(embed.get(key) or "")) for key in
                 ("title", "description", "author_name", "footer_text"))
     for field in parse_fields(embed.get("fields_json")):
@@ -71,7 +71,7 @@ def total_length(embed: dict) -> int:
 
 
 def is_empty(embed: dict) -> bool:
-    """Un embed sans titre, description, champ ni image est refuse par Discord."""
+    """An embed with no title, description, field nor image is refused by Discord."""
     if any(str(embed.get(key) or "").strip() for key in
            ("title", "description", "author_name", "footer_text",
             "image_url", "thumbnail_url")):
@@ -80,21 +80,21 @@ def is_empty(embed: dict) -> bool:
 
 
 def validate(embed: dict) -> list:
-    """Liste des problemes bloquants. Vide si l'embed est envoyable."""
+    """List of the blocking problems. Empty if the embed can be sent."""
     problems = []
     if is_empty(embed) and not str(embed.get("content") or "").strip():
-        problems.append("L'embed est vide : donnez au moins un titre ou une description.")
+        problems.append("The embed is empty: give at least a title or a description.")
     for key in ("title", "description", "author_name", "footer_text", "content"):
         limit = LIMITS.get(key)
         if limit and len(str(embed.get(key) or "")) > limit:
-            problems.append(f"Le champ « {key} » depasse {limit} caracteres.")
+            problems.append(f"The \"{key}\" field is longer than {limit} characters.")
     if total_length(embed) > LIMITS["total"]:
-        problems.append(f"L'embed total depasse {LIMITS['total']} caracteres.")
+        problems.append(f"The whole embed is longer than {LIMITS['total']} characters.")
     return problems
 
 
 def to_payload(embed: dict) -> dict:
-    """Donnees pretes a devenir un discord.Embed, tronquees aux limites."""
+    """Data ready to become a discord.Embed, cut to the limits."""
     return {
         "title": str(embed.get("title") or "")[:LIMITS["title"]] or None,
         "description": str(embed.get("description") or "")[:LIMITS["description"]] or None,
@@ -111,7 +111,7 @@ def to_payload(embed: dict) -> dict:
 
 
 def render_variables(text: str, guild=None, member=None) -> str:
-    """Remplace {server}, {count}, {user} — memes variables que les messages de bienvenue."""
+    """Replace {server}, {count}, {user}: same variables as the welcome messages."""
     if not text:
         return ""
     if guild is not None:

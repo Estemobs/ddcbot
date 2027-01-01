@@ -24,11 +24,11 @@ def _engine(seed=1):
 
 
 class TestSlugs(unittest.TestCase):
-    """L'ancien systeme imposait isalpha() : ni chiffre, ni espace, ni tiret."""
+    """The old system required isalpha(): no digits, no spaces, no dashes."""
 
     def test_spaces_digits_and_dashes_are_accepted(self):
-        self.assertEqual(normalize_slug("Machine Saison 1"), "machine-saison-1")
-        self.assertEqual(normalize_slug("b-gratuite"), "b-gratuite")
+        self.assertEqual(normalize_slug("Season Machine 1"), "season-machine-1")
+        self.assertEqual(normalize_slug("b-free"), "b-free")
         self.assertEqual(normalize_slug("Box  bois "), "box-bois")
 
     def test_empty_slug_is_refused(self):
@@ -38,7 +38,7 @@ class TestSlugs(unittest.TestCase):
 
 
 class TestWeightedDraw(unittest.TestCase):
-    """Le tirage suit les poids : c'est ce qui rend le RTP pilotable."""
+    """The draw follows the weights: that is what makes the RTP controllable."""
 
     def setUp(self):
         self.engine = _engine(seed=12345)
@@ -51,7 +51,7 @@ class TestWeightedDraw(unittest.TestCase):
         rolls = 40000
         draws = Counter(self.engine.draw(self.game).reward.money for _ in range(rolls))
         total = sum([1, 2, 3, 5, 8])
-        # Tolerance a ~4 ecarts-types : le tirage reste aleatoire malgre la graine fixe.
+        # Tolerance of about 4 standard deviations: the draw stays random despite the fixed seed.
         for value, weight in [(450, 1), (300, 2), (280, 3), (150, 5), (100, 8)]:
             with self.subTest(value=value):
                 self.assertAlmostEqual(draws[value] / rolls, weight / total, delta=0.01)
@@ -62,22 +62,22 @@ class TestWeightedDraw(unittest.TestCase):
         self.assertNotIn(999999, drawn)
 
     def test_expected_value_uses_weights(self):
-        # 1*450 + 2*300 + 3*280 + 5*150 + 8*100 = 3440, sur un poids total de 19
+        # 1*450 + 2*300 + 3*280 + 5*150 + 8*100 = 3440, out of a total weight of 19
         self.assertAlmostEqual(self.engine.expected_value(self.game), 3440 / 19, places=6)
         self.assertAlmostEqual(self.engine.theoretical_rtp(self.game), 3440 / 19 / 250, places=6)
 
     def test_uniform_weights_can_exceed_the_price(self):
-        """Le probleme d'origine : sans poids, plusieurs machines etaient rentables."""
-        game_id = self.engine.create_game(GUILD, "dieu", price=50000)
+        """The original problem: without weights, several machines were profitable."""
+        game_id = self.engine.create_game(GUILD, "god", price=50000)
         for value in (100000, 35000):
             self.engine.add_lot(game_id, "money", value)
-        game = self.engine.get_game(GUILD, "dieu")
+        game = self.engine.get_game(GUILD, "god")
         self.assertGreater(self.engine.theoretical_rtp(game), 1.0)
 
     def test_game_without_lots_is_refused(self):
-        self.engine.create_game(GUILD, "vide")
+        self.engine.create_game(GUILD, "empty")
         with self.assertRaises(CasinoError):
-            self.engine.draw(self.engine.get_game(GUILD, "vide"))
+            self.engine.draw(self.engine.get_game(GUILD, "empty"))
 
 
 class TestDiceGames(unittest.TestCase):
@@ -94,11 +94,11 @@ class TestDiceGames(unittest.TestCase):
         payouts = {2: 7000, 3: 4350, 4: 4550, 5: 4000, 6: 3580, 7: 3200,
                    8: 3500, 9: 3000, 10: 4800, 11: 5500, 12: 7000}
         game_id = self.engine.create_game(
-            GUILD, "loto-or", kind="dice_sum", config={"dice": 2, "faces": 6}
+            GUILD, "gold-lottery", kind="dice_sum", config={"dice": 2, "faces": 6}
         )
         for outcome, value in payouts.items():
             self.engine.add_lot(game_id, "money", value, outcome=outcome)
-        game = self.engine.get_game(GUILD, "loto-or")
+        game = self.engine.get_game(GUILD, "gold-lottery")
         ways = {2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1}
         expected = sum(ways[s] / 36 * payouts[s] for s in payouts)
         self.assertAlmostEqual(self.engine.expected_value(game), expected, places=6)
@@ -142,12 +142,12 @@ class TestDiceGames(unittest.TestCase):
 
 
 class TestCooldowns(unittest.TestCase):
-    """Les boxes gratuites etaient ouvrables en boucle : aucun cooldown n'existait."""
+    """Free boxes could be opened in a loop: there was no cooldown at all."""
 
     def setUp(self):
         self.engine = _engine()
-        self.engine.create_game(GUILD, "b-gratuite", price=0, cooldown_seconds=86400)
-        self.game = self.engine.get_game(GUILD, "b-gratuite")
+        self.engine.create_game(GUILD, "b-free", price=0, cooldown_seconds=86400)
+        self.game = self.engine.get_game(GUILD, "b-free")
 
     def test_no_cooldown_before_first_play(self):
         self.assertEqual(self.engine.cooldown_remaining(GUILD, PLAYER, self.game), 0)
@@ -163,7 +163,7 @@ class TestCooldowns(unittest.TestCase):
 
     def test_cooldown_expires(self):
         self.engine.record_play(GUILD, PLAYER, self.game, 0, 10)
-        future = self.engine.last_play_at(GUILD, PLAYER, "b-gratuite") + 86401
+        future = self.engine.last_play_at(GUILD, PLAYER, "b-free") + 86401
         self.assertEqual(
             self.engine.cooldown_remaining(GUILD, PLAYER, self.game, now=future), 0
         )
@@ -171,11 +171,11 @@ class TestCooldowns(unittest.TestCase):
     def test_format_duration_is_readable(self):
         self.assertEqual(format_duration(30), "30s")
         self.assertEqual(format_duration(3600), "1h")
-        self.assertEqual(format_duration(86400), "1j")
+        self.assertEqual(format_duration(86400), "1d")
 
 
 class TestQuestsArePerPlayer(unittest.TestCase):
-    """L'ancien compteur de quete etait global : le 20e ouvreur raflait le lot."""
+    """The old quest counter was global: the 20th opener took the prize."""
 
     def setUp(self):
         self.engine = _engine()
@@ -222,12 +222,12 @@ class TestQuestsArePerPlayer(unittest.TestCase):
 
     def test_role_quest_depends_on_the_player_roles(self):
         self.engine.create_quest(
-            GUILD, "Saison 1", 1, "money", "2000", target_kind="role", target_value="777"
+            GUILD, "Season 1", 1, "money", "2000", target_kind="role", target_value="777"
         )
         holders = [q["name"] for q, _, _ in self.engine.claimable_quests(GUILD, PLAYER, [777])]
         others = [q["name"] for q, _, _ in self.engine.claimable_quests(GUILD, PLAYER, [1])]
-        self.assertIn("Saison 1", holders)
-        self.assertNotIn("Saison 1", others)
+        self.assertIn("Season 1", holders)
+        self.assertNotIn("Season 1", others)
 
 
 class TestInventory(unittest.TestCase):
@@ -241,12 +241,12 @@ class TestInventory(unittest.TestCase):
         self.assertFalse(self.engine.has_ticket(GUILD, PLAYER, "b-bois"))
 
     def test_taking_a_missing_ticket_fails(self):
-        self.assertFalse(self.engine.take_ticket(GUILD, PLAYER, "inconnu"))
+        self.assertFalse(self.engine.take_ticket(GUILD, PLAYER, "unknown"))
 
     def test_inventory_groups_by_item(self):
         for _ in range(3):
-            self.engine.add_item(GUILD, PLAYER, "Ticket de Loto", "item")
-        self.assertEqual(self.engine.inventory(GUILD, PLAYER)[("item", "Ticket de Loto")], 3)
+            self.engine.add_item(GUILD, PLAYER, "Lottery Ticket", "item")
+        self.assertEqual(self.engine.inventory(GUILD, PLAYER)[("item", "Lottery Ticket")], 3)
 
     def test_inventory_is_scoped_to_the_guild(self):
         self.engine.add_item(GUILD, PLAYER, "x", "item")
@@ -262,15 +262,15 @@ class TestGuildScoping(unittest.TestCase):
         self.assertIsNone(self.engine.get_game(OTHER, "box"))
 
     def test_legacy_games_are_visible_everywhere(self):
-        self.engine.create_game(0, "ancienne")
-        self.assertIsNotNone(self.engine.get_game(GUILD, "ancienne"))
-        self.assertIsNotNone(self.engine.get_game(OTHER, "ancienne"))
+        self.engine.create_game(0, "legacy")
+        self.assertIsNotNone(self.engine.get_game(GUILD, "legacy"))
+        self.assertIsNotNone(self.engine.get_game(OTHER, "legacy"))
 
     def test_guild_game_shadows_the_legacy_one(self):
-        self.engine.create_game(0, "box", display_name="Héritée")
-        self.engine.create_game(GUILD, "box", display_name="Du serveur")
-        self.assertEqual(self.engine.get_game(GUILD, "box")["display_name"], "Du serveur")
-        self.assertEqual(self.engine.get_game(OTHER, "box")["display_name"], "Héritée")
+        self.engine.create_game(0, "box", display_name="Inherited")
+        self.engine.create_game(GUILD, "box", display_name="From the server")
+        self.assertEqual(self.engine.get_game(GUILD, "box")["display_name"], "From the server")
+        self.assertEqual(self.engine.get_game(OTHER, "box")["display_name"], "Inherited")
         slugs = [g["slug"] for g in self.engine.list_games(GUILD)]
         self.assertEqual(slugs.count("box"), 1)
 
@@ -309,9 +309,9 @@ class TestStyle(unittest.TestCase):
     def test_frames_end_on_the_result(self):
         engine = _engine()
         engine.update_style(GUILD, frame_count=3, reel_width=2)
-        frames = engine.animation_frames(engine.get_style(GUILD), final="GAGNE")
+        frames = engine.animation_frames(engine.get_style(GUILD), final="WON")
         self.assertEqual(len(frames), 4)
-        self.assertEqual(frames[-1], "GAGNE")
+        self.assertEqual(frames[-1], "WON")
         self.assertEqual(len(frames[0].split(" ")), 2)
 
     def test_animations_can_be_disabled(self):
@@ -336,7 +336,7 @@ class TestStyle(unittest.TestCase):
 
 
 class TestLegacyMigration(unittest.TestCase):
-    """La migration 0012 reprend games/quests/inventory_tickets de l'ancien systeme."""
+    """Migration 0012 takes over games/quests/inventory_tickets from the old system."""
 
     def test_existing_games_lots_and_tickets_are_carried_over(self):
         import json
@@ -344,9 +344,9 @@ class TestLegacyMigration(unittest.TestCase):
         import tempfile
         from data.db import MIGRATIONS_DIR
 
-        # Base telle qu'elle etait avant le moteur de casino : on s'arrete juste
-        # avant 0012, sinon les migrations suivantes, qui s'appuient dessus,
-        # echouent faute de tables.
+        # Database as it was before the casino engine: stop just before
+        # 0012, otherwise the following migrations, which build on it,
+        # fail for lack of tables.
         staging = tempfile.mkdtemp()
         for name in sorted(os.listdir(MIGRATIONS_DIR)):
             if name[:4].isdigit() and int(name[:4]) < 12:
@@ -379,17 +379,17 @@ class TestLegacyMigration(unittest.TestCase):
 
 
 class TestAccessConditions(unittest.TestCase):
-    """Un jeu porte une liste de conditions : une seule suffit au joueur."""
+    """A game carries a list of conditions: meeting one is enough."""
 
     def setUp(self):
         self.engine = _engine()
 
     def _game(self, access, price=0):
-        self.engine.create_game(GUILD, "loto", price=price, access=access)
-        return self.engine.get_game(GUILD, "loto")
+        self.engine.create_game(GUILD, "lottery", price=price, access=access)
+        return self.engine.get_game(GUILD, "lottery")
 
     def test_no_condition_keeps_the_historical_behaviour(self):
-        """Les jeux crees avant les conditions ne doivent pas changer."""
+        """Games created before conditions existed must not change."""
         paid = self._game(None, price=250)
         self.assertEqual([o["kind"] for o in paid["access"]], ["price"])
         self.engine.create_game(GUILD, "box", price=0)
@@ -397,7 +397,7 @@ class TestAccessConditions(unittest.TestCase):
         self.assertEqual([o["kind"] for o in free["access"]], ["free"])
 
     def test_ticket_only_game_refuses_a_rich_player(self):
-        """Le vrai trou : un jeu a prix 0 se jouait gratuitement sans ticket."""
+        """The real hole: a game priced 0 could be played for free without a ticket."""
         game = self._game([{"kind": "ticket"}])
         self.assertIsNone(
             self.engine.resolve_access(game, has_ticket=False, balance=10 ** 9)
@@ -449,7 +449,7 @@ class TestAccessNormalisation(unittest.TestCase):
     def test_unknown_kinds_are_dropped(self):
         from casino_engine import normalize_access
         self.assertEqual(
-            normalize_access([{"kind": "licorne"}, {"kind": "ticket"}]),
+            normalize_access([{"kind": "unicorn"}, {"kind": "ticket"}]),
             [{"kind": "ticket", "value": ""}],
         )
 
@@ -471,7 +471,7 @@ class TestAccessNormalisation(unittest.TestCase):
 
     def test_broken_json_yields_nothing(self):
         from casino_engine import normalize_access
-        for raw in ("{casse", "42", '"texte"', None):
+        for raw in ("{broken", "42", '"text"', None):
             with self.subTest(raw=raw):
                 self.assertEqual(normalize_access(raw), [])
 
@@ -483,4 +483,4 @@ class TestAccessNormalisation(unittest.TestCase):
             {"kind": "price", "value": ""},
         ]}
         self.assertEqual(describe_access(game, {777: "VIP"}, "$"),
-                         "🎟️ ticket ou 🛡️ VIP ou 5 000$")
+                         "🎟️ ticket or 🛡️ VIP or 5 000$")

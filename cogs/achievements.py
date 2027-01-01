@@ -1,17 +1,17 @@
-"""Succes, automatisations et salon d'accueil.
+"""Achievements, automations and welcome channel.
 
-Trois modules qui partagent la meme mecanique : observer ce que font les
-membres, puis declencher quelque chose. Les regles vivent dans
-achievements_engine, sans discord.py ; ce cog tient les compteurs a jour,
-ecoute les evenements et applique les recompenses et actions.
+Three modules that share the same mechanism: watch what the members do, then
+trigger something. The rules live in achievements_engine, without
+discord.py; this cog keeps the counters up to date, listens to the events and
+applies the rewards and actions.
 
-Commandes :
-  ,achievements                       — ses succes et sa progression
-  ,achievementadd <nom> <compteur> <objectif> [recompense] [valeur]
-  ,achievementdel <nom>
-  ,autos                        — automatisations configurees
+Commands:
+  ,achievements                       — your achievements and your progress
+  ,achievementadd <name> <counter> <goal> [reward] [value]
+  ,achievementdel <name>
+  ,autos                        — configured automations
   ,autotoggle <id>
-  ,welcomepanel                      — etat du salon d'accueil
+  ,welcomepanel                      — state of the welcome channel
 """
 
 import asyncio
@@ -28,20 +28,20 @@ from settings_fields import Field, FieldError, apply_field, describe_fields
 from mentions import asked_by
 
 ACHIEVEMENT_CONFIG_FIELDS = {
-    "salon": Field("id", "Salon où annoncer les succès débloqués"),
-    "actif": Field("bool", "Succès activés"),
+    "channel": Field("id", "Channel where unlocked achievements are announced"),
+    "enabled": Field("bool", "Achievements enabled"),
 }
-ACHIEVEMENT_CONFIG_COLUMNS = {"salon": "channel_id", "actif": "enabled"}
+ACHIEVEMENT_CONFIG_COLUMNS = {"channel": "channel_id", "enabled": "enabled"}
 
 WELCOME_PANEL_FIELDS = {
-    "salon": Field("id", "Salon d'accueil"),
-    "embed": Field("text", "Nom de l'embed affiché en tête du salon"),
-    "message": Field("text", "Message adressé aux nouveaux membres"),
-    "actif": Field("bool", "Salon d'accueil activé"),
+    "channel": Field("id", "Welcome channel"),
+    "embed": Field("text", "Name of the embed shown at the top of the channel"),
+    "message": Field("text", "Message sent to new members"),
+    "enabled": Field("bool", "Welcome channel enabled"),
 }
 WELCOME_PANEL_COLUMNS = {
-    "salon": "channel_id", "embed": "embed_name",
-    "message": "greet_template", "actif": "enabled",
+    "channel": "channel_id", "embed": "embed_name",
+    "message": "greet_template", "enabled": "enabled",
 }
 
 VOICE_FLUSH_SECONDS = 60
@@ -51,13 +51,13 @@ class cmdachievements(commands.Cog):
     def __init__(self, bot, db):
         self.bot = bot
         self.db = db
-        # Entrees en vocal en cours : (guild_id, user_id) -> horodatage d'arrivee.
+        # Current voice sessions: (guild_id, user_id) -> arrival timestamp.
         self._voice_since = {}
 
-    # --- compteurs d'activite ---
+    # --- activity counters ---
 
     def touch(self, guild_id: int, user_id: int, **increments):
-        """Cree la ligne d'activite si besoin et incremente des compteurs."""
+        """Create the activity row if needed and increment counters."""
         self.db.execute(
             "INSERT OR IGNORE INTO member_activity (guild_id, user_id) VALUES (?, ?)",
             (guild_id, user_id),
@@ -78,7 +78,7 @@ class cmdachievements(commands.Cog):
         )
         return dict(row) if row else {}
 
-    # --- succes ---
+    # --- achievements ---
 
     def get_ach_config(self, guild_id: int) -> dict:
         self.db.execute(
@@ -99,9 +99,9 @@ class cmdachievements(commands.Cog):
                            reward_kind: str = "none", reward_value: str = "",
                            description: str = "", icon: str = "🏅") -> int:
         if metric not in METRICS:
-            raise engine.AutomationError(f"Compteur inconnu : {metric[:NAME_LIMIT]}")
+            raise engine.AutomationError(f"Unknown counter: {metric[:NAME_LIMIT]}")
         if reward_kind not in engine.REWARD_KINDS:
-            raise engine.AutomationError(f"Recompense inconnue : {reward_kind[:NAME_LIMIT]}")
+            raise engine.AutomationError(f"Unknown reward: {reward_kind[:NAME_LIMIT]}")
         name = name[:NAME_LIMIT]
         self.db.execute(
             "INSERT INTO achievements (guild_id, name, description, icon, metric, goal, "
@@ -141,7 +141,7 @@ class cmdachievements(commands.Cog):
         )
 
     def newly_unlocked(self, guild_id: int, user_id: int) -> list:
-        """Succes atteints et pas encore debloques."""
+        """Achievements reached and not unlocked yet."""
         due = []
         for achievement in self.list_achievements(guild_id):
             if self.is_unlocked(achievement["id"], user_id):
@@ -163,7 +163,7 @@ class cmdachievements(commands.Cog):
                 (member.id, amount),
             )
             self.db.log_transaction(guild.id, member.id, amount, "achievement", "achievements")
-            return f"{amount:.0f} pièces"
+            return f"{amount:.0f} coins"
         if kind == "role":
             try:
                 role = guild.get_role(int(value))
@@ -172,14 +172,14 @@ class cmdachievements(commands.Cog):
             if role is None:
                 return ""
             try:
-                await member.add_roles(role, reason="Succes debloque")
+                await member.add_roles(role, reason="Achievement unlocked")
             except (discord.Forbidden, discord.HTTPException):
                 return ""
-            return f"le rôle **{role.name}**"
+            return f"the **{role.name}** role"
         return ""
 
     async def check_achievements(self, guild, member):
-        """Debloque, recompense et annonce les succes atteints par ce membre."""
+        """Unlock, reward and announce the achievements reached by this member."""
         cfg = self.get_ach_config(guild.id)
         if not cfg["enabled"]:
             return
@@ -200,13 +200,13 @@ class cmdachievements(commands.Cog):
             )
             embed.set_author(name=str(member), icon_url=getattr(member.display_avatar, "url", None))
             if reward:
-                embed.add_field(name="Récompense", value=reward, inline=True)
+                embed.add_field(name="Reward", value=reward, inline=True)
             try:
                 await channel.send(embed=embed)
             except (discord.Forbidden, discord.HTTPException):
                 pass
 
-    # --- automatisations ---
+    # --- automations ---
 
     def list_automations(self, guild_id: int, event: str = None,
                          only_enabled: bool = False) -> list:
@@ -228,7 +228,7 @@ class cmdachievements(commands.Cog):
 
     async def run_actions(self, rule: dict, guild, member=None, channel=None,
                           message=None, context: dict = None):
-        """Applique les actions d'une regle. Chaque echec est isole."""
+        """Apply the actions of a rule. Each failure is isolated."""
         context = context or {}
         for action in engine.parse_actions(rule["actions_json"]):
             kind = action["kind"]
@@ -244,9 +244,9 @@ class cmdachievements(commands.Cog):
                     role = guild.get_role(int(action["target"] or action["value"] or 0))
                     if role is not None:
                         if kind == "add_role":
-                            await member.add_roles(role, reason=f"Automatisation {rule['name']}")
+                            await member.add_roles(role, reason=f"Automation {rule['name']}")
                         else:
-                            await member.remove_roles(role, reason=f"Automatisation {rule['name']}")
+                            await member.remove_roles(role, reason=f"Automation {rule['name']}")
                 elif kind == "add_money" and member is not None:
                     amount = float(action["value"] or 0)
                     self.db.execute(
@@ -265,7 +265,7 @@ class cmdachievements(commands.Cog):
 
     async def fire(self, event: str, guild, *, member=None, channel=None, message=None,
                    text="", role_ids=None, context=None):
-        """Declenche les regles d'un evenement dont la condition est satisfaite."""
+        """Trigger the rules of an event whose condition is met."""
         if guild is None:
             return
         for rule in self.list_automations(guild.id, event, only_enabled=True):
@@ -276,7 +276,7 @@ class cmdachievements(commands.Cog):
                 continue
             await self.run_actions(rule, guild, member, channel, message, context)
 
-    # --- salon d'accueil ---
+    # --- welcome channel ---
 
     def get_welcome_panel(self, guild_id: int) -> dict:
         self.db.execute(
@@ -287,7 +287,7 @@ class cmdachievements(commands.Cog):
         ))
 
     async def refresh_welcome_panel(self, guild):
-        """Republie ou met a jour l'embed d'accueil en tete du salon."""
+        """Publish again or update the welcome embed at the top of the channel."""
         cfg = self.get_welcome_panel(guild.id)
         if not cfg["enabled"] or not cfg["channel_id"] or not cfg["embed_name"]:
             return
@@ -341,7 +341,7 @@ class cmdachievements(commands.Cog):
         except (discord.Forbidden, discord.HTTPException):
             pass
 
-    # --- evenements ---
+    # --- events ---
 
     @commands.Cog.listener()
     async def on_message(self, message):
@@ -420,23 +420,23 @@ class cmdachievements(commands.Cog):
             try:
                 await self.refresh_welcome_panel(guild)
             except Exception as exc:
-                print(f"[DEBUG] Salon d'accueil impossible pour {guild.id}: {exc}")
+                print(f"[DEBUG] Could not update the welcome channel for {guild.id}: {exc}")
             await asyncio.sleep(0)
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def achievements(self, ctx, member: discord.Member = None):
-        """Progression sur les succes du serveur."""
+        """Progress on the achievements of the server."""
         member = member or ctx.author
         achievements = self.list_achievements(ctx.guild.id)
         if not achievements:
             await ctx.send(
-                "Aucun succès configuré. Ajoutez-en avec `,achievementadd` ou depuis le dashboard."
+                "No achievement configured. Add some with `,achievementadd` or from the dashboard."
             )
             return
         embed = discord.Embed(
-            title=f"🏅 Succès de {member.display_name}", color=discord.Color.gold()
+            title=f"🏅 Achievements of {member.display_name}", color=discord.Color.gold()
         )
         unlocked = 0
         for achievement in achievements[:20]:
@@ -451,36 +451,36 @@ class cmdachievements(commands.Cog):
                 value=f"{bar}\n{engine.metric_label(achievement['metric'])}",
                 inline=False,
             )
-        embed.set_footer(text=f"{unlocked}/{len(achievements)} débloqué(s)")
+        embed.set_footer(text=f"{unlocked}/{len(achievements)} unlocked")
         await ctx.send(embed=embed)
 
     @commands.command()
     async def achievementadd(self, ctx, name: str, metric: str, goal: int,
                              reward_kind: str = "none", reward_value: str = ""):
-        """,achievementadd <nom> <compteur> <objectif> [none|money|role] [valeur]"""
+        """,achievementadd <name> <counter> <goal> [none|money|role] [value]"""
         try:
             self.create_achievement(ctx.guild.id, name, metric.lower(), goal,
                                     reward_kind.lower(), reward_value)
         except engine.AutomationError as exc:
             await ctx.send(f"❌ {exc}\nCompteurs : " + ", ".join(f"`{m}`" for m in METRICS))
             return
-        await ctx.send(f"✅ Succès **{name[:NAME_LIMIT]}** enregistré.")
+        await ctx.send(f"✅ Achievement **{name[:NAME_LIMIT]}** saved.")
 
     @commands.command()
     async def achievementdel(self, ctx, *, name: str):
         if self.delete_achievement(ctx.guild.id, name):
-            await ctx.send(f"✅ Succès **{name}** supprimé.")
+            await ctx.send(f"✅ Achievement **{name}** deleted.")
         else:
-            await ctx.send("❌ Ce succès n'existe pas.")
+            await ctx.send("❌ This achievement does not exist.")
 
     @commands.command()
     async def achievementconfig(self, ctx, field: str = None, *, value: str = None):
-        """,achievementconfig <champ> <valeur> — salon d'annonce et activation."""
+        """,achievementconfig <field> <value>: announcement channel and activation."""
         cfg = self.get_ach_config(ctx.guild.id)
         if field is None:
             current = {k: cfg[c] for k, c in ACHIEVEMENT_CONFIG_COLUMNS.items()}
             await ctx.send(embed=discord.Embed(
-                title="🏅 Réglages des succès",
+                title="🏅 Achievement settings",
                 description=describe_fields(ACHIEVEMENT_CONFIG_FIELDS, current),
                 color=discord.Color.gold(),
             ))
@@ -500,32 +500,32 @@ class cmdachievements(commands.Cog):
     @commands.command()
     async def autoadd(self, ctx, name: str = None, event: str = None,
                       action: str = None, *, value: str = None):
-        """,autoadd <nom> <événement> <action> <valeur> — règle simple à une action."""
+        """,autoadd <name> <event> <action> <value>: simple rule with one action."""
         if not all((name, event, action, value)):
             await ctx.send(
-                "Usage : `,autoadd <nom> <événement> <action> <valeur>`\n"
-                "Événements : " + ", ".join(f"`{e}`" for e in engine.EVENTS) + "\n"
-                "Actions : " + ", ".join(f"`{a}`" for a in engine.ACTION_KINDS) + "\n"
-                "Exemple : `,autoadd bienvenue member_join send_dm Salut {user} !`\n"
-                "Les règles à plusieurs actions ou avec condition se composent dans "
-                "le dashboard."
+                "Usage: `,autoadd <name> <event> <action> <value>`\n"
+                "Events: " + ", ".join(f"`{e}`" for e in engine.EVENTS) + "\n"
+                "Actions: " + ", ".join(f"`{a}`" for a in engine.ACTION_KINDS) + "\n"
+                "Example: `,autoadd welcome member_join send_dm Hi {user}!`\n"
+                "Rules with several actions or with a condition are built in "
+                "the dashboard."
             )
             return
         if event not in engine.EVENTS:
-            await ctx.send("❌ Événements : " + ", ".join(f"`{e}`" for e in engine.EVENTS))
+            await ctx.send("❌ Events: " + ", ".join(f"`{e}`" for e in engine.EVENTS))
             return
         if action not in engine.ACTION_KINDS:
             await ctx.send("❌ Actions : " + ", ".join(f"`{a}`" for a in engine.ACTION_KINDS))
             return
 
-        # Les actions qui visent un role ou un salon prennent l'identifiant en
-        # valeur ; les autres prennent un texte.
+        # Actions that target a role or a channel take the id as their value; the
+        # others take a text.
         target = ""
         text = value
         if action in ("add_role", "remove_role"):
             target, text = value.strip().strip("<@&>"), ""
             if not target.isdigit():
-                await ctx.send("❌ Donnez l'identifiant du rôle.")
+                await ctx.send("❌ Give the role id.")
                 return
         actions = json.dumps([{"kind": action, "target": target, "value": text}])
         self.db.execute(
@@ -534,27 +534,27 @@ class cmdachievements(commands.Cog):
             "event=excluded.event, actions_json=excluded.actions_json",
             (ctx.guild.id, name, event, actions),
         )
-        await ctx.send(f"✅ Automatisation **{name}** enregistrée sur `{event}`.")
+        await ctx.send(f"✅ Automation **{name}** saved on `{event}`.")
 
     @commands.command()
     async def autodel(self, ctx, rule_id: int):
-        """Supprime une automatisation par son identifiant."""
+        """Delete an automation by its id."""
         cur = self.db.execute(
             "DELETE FROM automations WHERE id = ? AND guild_id = ?", (rule_id, ctx.guild.id)
         )
         if cur.rowcount:
-            await ctx.send("✅ Automatisation supprimée.")
+            await ctx.send("✅ Automation deleted.")
         else:
-            await ctx.send("❌ Cette automatisation n'existe pas.")
+            await ctx.send("❌ This automation does not exist.")
 
     @commands.command()
     async def autos(self, ctx):
-        """Liste les automatisations du serveur."""
+        """List the automations of the server."""
         rules = self.list_automations(ctx.guild.id)
         if not rules:
             await ctx.send(
-                "Aucune automatisation. Elles se composent depuis le dashboard "
-                "(événement → condition → actions)."
+                "No automation. They are built from the dashboard "
+                "(event → condition → actions)."
             )
             return
         lines = []
@@ -563,30 +563,30 @@ class cmdachievements(commands.Cog):
             state = "" if rule["enabled"] else " · ⏸"
             lines.append(
                 f"`#{rule['id']}` **{rule['name']}** — {rule['event']} → "
-                f"{len(actions)} action(s) · {rule['runs']} exéc.{state}"
+                f"{len(actions)} action(s) · {rule['runs']} runs{state}"
             )
         await ctx.send(embed=discord.Embed(
-            title="⚙️ Automatisations",
+            title="⚙️ Automations",
             description="\n".join(lines),
             color=discord.Color.blurple(),
         ))
 
     @commands.command()
     async def autotoggle(self, ctx, rule_id: int):
-        """Active ou met en pause une automatisation."""
+        """Enable or pause an automation."""
         cur = self.db.execute(
             "UPDATE automations SET enabled = 1 - enabled WHERE id = ? AND guild_id = ?",
             (rule_id, ctx.guild.id),
         )
         if not cur.rowcount:
-            await ctx.send("❌ Cette automatisation n'existe pas.")
+            await ctx.send("❌ This automation does not exist.")
             return
         row = self.db.fetchone("SELECT enabled FROM automations WHERE id = ?", (rule_id,))
-        await ctx.send("✅ " + ("Activée." if row["enabled"] else "Mise en pause."))
+        await ctx.send("✅ " + ("Enabled." if row["enabled"] else "Paused."))
 
     @commands.command()
     async def welcomepanel(self, ctx, field: str = None, *, value: str = None):
-        """,welcomepanel [champ] [valeur] — sans argument, affiche l'état."""
+        """,welcomepanel [field] [value]: without an argument, shows the state."""
         if field is not None:
             try:
                 key, parsed = apply_field(WELCOME_PANEL_FIELDS, field, value)
@@ -604,14 +604,14 @@ class cmdachievements(commands.Cog):
             return
         cfg = self.get_welcome_panel(ctx.guild.id)
         channel = ctx.guild.get_channel(cfg["channel_id"]) if cfg["channel_id"] else None
-        embed = discord.Embed(title="👋 Salon d'accueil", color=discord.Color.blurple())
-        embed.add_field(name="Etat", value="Actif" if cfg["enabled"] else "Desactive", inline=True)
-        embed.add_field(name="Salon", value=channel.mention if channel else "Non defini",
+        embed = discord.Embed(title="👋 Welcome channel", color=discord.Color.blurple())
+        embed.add_field(name="State", value="Enabled" if cfg["enabled"] else "Disabled", inline=True)
+        embed.add_field(name="Channel", value=channel.mention if channel else "Not set",
                         inline=True)
-        embed.add_field(name="Embed affiche", value=cfg["embed_name"] or "Aucun", inline=True)
-        embed.add_field(name="Message d'accueil", value=cfg["greet_template"][:FIELD_LIMIT], inline=False)
-        embed.set_footer(text="Modifier : ,welcomepanel <champ> <valeur>")
-        embed.add_field(name="Champs", value=describe_fields(WELCOME_PANEL_FIELDS),
+        embed.add_field(name="Displayed embed", value=cfg["embed_name"] or "None", inline=True)
+        embed.add_field(name="Welcome message", value=cfg["greet_template"][:FIELD_LIMIT], inline=False)
+        embed.set_footer(text="Change: ,welcomepanel <field> <value>")
+        embed.add_field(name="Fields", value=describe_fields(WELCOME_PANEL_FIELDS),
                         inline=False)
         await ctx.send(embed=embed)
 

@@ -94,10 +94,10 @@ async def admin_role_gate(ctx):
 
 
 def sync_guild_meta(guild):
-    """Enregistre nom/icone/effectif d'un serveur dans guild_meta.
+    """Save the name/icon/member count of a server in guild_meta.
 
-    Le dashboard web lit la meme base mais n'a pas de connexion Discord : sans
-    cette synchro il ne peut afficher que les identifiants numeriques.
+    The web dashboard reads the same database but has no Discord connection: without
+    this sync it can only show the numeric ids.
     """
     db.execute(
         "INSERT INTO guild_meta (guild_id, name, icon_url, member_count, updated_at) "
@@ -116,18 +116,18 @@ def sync_guild_meta(guild):
 
 @bot.event
 async def on_ready():
-    print("Le bot est en ligne")
-    print(f"[DEBUG] Commandes chargees: {len(bot.commands)}")
+    print("The bot is online")
+    print(f"[DEBUG] Commands loaded: {len(bot.commands)}")
     await bot.change_presence(activity=discord.Game(name=",help"))
     for guild in bot.guilds:
         try:
             sync_guild_meta(guild)
         except Exception as exc:
-            print(f"[DEBUG] Synchronisation guild_meta impossible pour {guild.id}: {exc}")
+            print(f"[DEBUG] Could not sync guild_meta for {guild.id}: {exc}")
     try:
         await bot.tree.sync()
     except Exception as exc:
-        print(f"[DEBUG] Synchronisation slash impossible: {exc}")
+        print(f"[DEBUG] Could not sync slash commands: {exc}")
 
 
 @bot.event
@@ -147,16 +147,16 @@ async def on_guild_remove(guild):
 
 @bot.event
 async def on_command(ctx):
-    print(f"[DEBUG] Commande recue: {ctx.command} | auteur={ctx.author} | salon={ctx.channel}")
+    print(f"[DEBUG] Command received: {ctx.command} | author={ctx.author} | channel={ctx.channel}")
 
 
 @bot.event
 async def on_command_completion(ctx):
-    print(f"[DEBUG] Commande terminee: {ctx.command} | auteur={ctx.author}")
+    print(f"[DEBUG] Command done: {ctx.command} | author={ctx.author}")
 
 @bot.event
 async def on_command_error(ctx, error):
-    # Laisse les handlers locaux de commandes prendre la main s'ils existent.
+    # Let the local command handlers take over if there are any.
     if hasattr(ctx.command, "on_error"):
         return
 
@@ -178,11 +178,11 @@ async def on_command_error(ctx, error):
     )
     is_expected = isinstance(original, expected_user_errors)
 
-    command_name = ctx.command.qualified_name if ctx.command else "inconnue"
+    command_name = ctx.command.qualified_name if ctx.command else "unknown"
     user_id = ctx.author.id if ctx.author else None
     guild_id = ctx.guild.id if ctx.guild else None
 
-    # Stockage de l'erreur en base de données
+    # Store the error in the database
     try:
         tb_str = ''.join(traceback.format_exception(type(original), original, original.__traceback__))
         db.execute(
@@ -198,17 +198,17 @@ async def on_command_error(ctx, error):
     channels = logs_cog.get_channels(ctx.guild, "user_errors" if is_expected else "unexpected_errors") if logs_cog else []
     for channel in channels:
         if is_expected:
-            report = f"Erreur utilisateur sur `{command_name}` par {ctx.author}: {original}"[:2000]
+            report = f"User error on `{command_name}` by {ctx.author}: {original}"[:2000]
         else:
             report = error_report(
-                f"Erreur lors de l'exécution de la commande `{command_name}` par {ctx.author}: {original}",
+                f"Error while running the command `{command_name}` by {ctx.author}: {original}",
                 ''.join(traceback.format_exception(type(original), original, original.__traceback__)),
             )
         try:
             await channel.send(report)
         except discord.HTTPException as exc:
             # The user must still get an answer below
-            print(f"[DEBUG] Envoi du log d'erreur impossible dans {channel}: {exc}")
+            print(f"[DEBUG] Could not send the error log to {channel}: {exc}")
 
     if not is_expected:
         print(''.join(traceback.format_exception(type(original), original, original.__traceback__)))
@@ -219,28 +219,28 @@ async def on_command_error(ctx, error):
         usage = f"{ctx.prefix}{ctx.command.qualified_name} {signature}".strip()
 
     if isinstance(original, commands.MissingRequiredArgument):
-        await ctx.send("❌ Argument manquant.")
+        await ctx.send("❌ Missing argument.")
         if usage:
-            await ctx.send(f"Syntaxe: `{usage}`")
+            await ctx.send(f"Syntax: `{usage}`")
         await ctx.send_help(ctx.command)
     elif isinstance(original, (commands.BadArgument, commands.MemberNotFound, commands.UserNotFound,
                                commands.ChannelNotFound, commands.RoleNotFound,
                                commands.BadUnionArgument, commands.ArgumentParsingError)):
-        await ctx.send(f"❌ Argument invalide: {original}")
+        await ctx.send(f"❌ Invalid argument: {original}")
         if usage:
-            await ctx.send(f"Syntaxe: `{usage}`")
+            await ctx.send(f"Syntax: `{usage}`")
         await ctx.send_help(ctx.command)
     elif isinstance(original, commands.MissingPermissions):
-        await ctx.send("❌ Vous n'avez pas la permission d'utiliser cette commande.")
+        await ctx.send("❌ You do not have permission to use this command.")
     elif isinstance(original, commands.BotMissingPermissions):
         missing = ", ".join(original.missing_permissions)
-        await ctx.send(f"❌ Il me manque des permissions: {missing}")
+        await ctx.send(f"❌ I am missing permissions: {missing}")
     elif isinstance(original, commands.CheckFailure):
-        await ctx.send("❌ Vous n'avez pas le rôle requis pour utiliser cette commande.")
+        await ctx.send("❌ You do not have the role required to use this command.")
     elif isinstance(original, commands.CommandNotFound):
-        pass  # Ignorer les commandes inconnues silencieusement
+        pass  # Silently ignore unknown commands
     elif isinstance(original, commands.CommandOnCooldown):
-        await ctx.send(f"⏳ Commande en cooldown. Reessaie dans {original.retry_after:.1f}s.")
+        await ctx.send(f"⏳ Command on cooldown. Try again in {original.retry_after:.1f}s.")
     else:
         await ctx.send(failure_answer(original, discord.HTTPException))
 
@@ -251,14 +251,14 @@ def load_token():
     secrets_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'secrets.json')
     if not os.path.exists(secrets_path):
         raise FileNotFoundError(
-            "Aucun token trouvé. Définissez DDC_TOKEN dans l'environnement "
-            "ou créez un fichier secrets.json contenant {\"ddc_token\": \"...\"}."
+            "No token found. Set DDC_TOKEN in the environment "
+            "or create a secrets.json file containing {\"ddc_token\": \"...\"}."
         )
     with open(secrets_path) as f:
         data = json.load(f)
     token = data.get('ddc_token')
     if not token:
-        raise ValueError("La cle 'ddc_token' est absente de secrets.json.")
+        raise ValueError("The 'ddc_token' key is missing from secrets.json.")
     return token
 
 

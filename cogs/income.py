@@ -21,13 +21,13 @@ class IncomePanelView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
             await interaction.response.send_message(
-                "Seul l'auteur de la commande peut modifier ce panneau.",
+                "Only the author of the command can change this panel.",
                 ephemeral=True,
             )
             return False
         if not interaction.user.guild_permissions.manage_guild:
             await interaction.response.send_message(
-                "Permission manquante: Manage Server.",
+                "Missing permission: Manage Server.",
                 ephemeral=True,
             )
             return False
@@ -38,41 +38,41 @@ class IncomePanelView(discord.ui.View):
         embed = self.cog.build_income_panel_embed(interaction.guild, cfg)
         await interaction.response.edit_message(embed=embed, view=self)
 
-    @discord.ui.button(label="Toggle collecte", style=discord.ButtonStyle.primary, row=0)
+    @discord.ui.button(label="Toggle collecting", style=discord.ButtonStyle.primary, row=0)
     async def toggle_collect(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_income_config(self.guild_id)
         self.cog.update_income_config(self.guild_id, collect_enabled=not cfg["collect_enabled"])
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Montant defaut +10", style=discord.ButtonStyle.secondary, row=0)
+    @discord.ui.button(label="Default amount +10", style=discord.ButtonStyle.secondary, row=0)
     async def amount_plus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_income_config(self.guild_id)
         new_amount = round(float(cfg["default_amount"]) + 10.0, 2)
         self.cog.update_income_config(self.guild_id, default_amount=new_amount)
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Montant defaut -10", style=discord.ButtonStyle.secondary, row=0)
+    @discord.ui.button(label="Default amount -10", style=discord.ButtonStyle.secondary, row=0)
     async def amount_minus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_income_config(self.guild_id)
         new_amount = max(1.0, round(float(cfg["default_amount"]) - 10.0, 2))
         self.cog.update_income_config(self.guild_id, default_amount=new_amount)
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Intervalle +1h", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Interval +1h", style=discord.ButtonStyle.secondary, row=1)
     async def interval_plus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_income_config(self.guild_id)
         new_interval = int(cfg["default_interval_hours"]) + 1
         self.cog.update_income_config(self.guild_id, default_interval_hours=new_interval)
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Intervalle -1h", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Interval -1h", style=discord.ButtonStyle.secondary, row=1)
     async def interval_minus(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = self.cog.get_income_config(self.guild_id)
         new_interval = max(1, int(cfg["default_interval_hours"]) - 1)
         self.cog.update_income_config(self.guild_id, default_interval_hours=new_interval)
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Canal logs = ici", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Log channel = here", style=discord.ButtonStyle.secondary, row=1)
     async def set_log_here(self, interaction: discord.Interaction, button: discord.ui.Button):
         self.cog.update_income_config(self.guild_id, log_channel_id=interaction.channel_id)
         await self.refresh(interaction)
@@ -82,13 +82,13 @@ class IncomePanelView(discord.ui.View):
         self.cog.reset_income_config(self.guild_id)
         await self.refresh(interaction)
 
-    @discord.ui.button(label="Fermer", style=discord.ButtonStyle.danger, row=2)
+    @discord.ui.button(label="Close", style=discord.ButtonStyle.danger, row=2)
     async def close_panel(self, interaction: discord.Interaction, button: discord.ui.Button):
         for child in self.children:
             child.disabled = True
         cfg = self.cog.get_income_config(interaction.guild.id)
         embed = self.cog.build_income_panel_embed(interaction.guild, cfg)
-        embed.set_footer(text="Panneau ferme")
+        embed.set_footer(text="Panel closed")
         await interaction.response.edit_message(embed=embed, view=self)
 
 
@@ -97,7 +97,7 @@ class cmdincome(commands.Cog):
         self.bot = bot
         self.db = db
 
-    # --- balances (table partagée avec economie.py/jeu.py/work.py) ---
+    # --- balances (table shared with economie.py/jeu.py/work.py) ---
 
     def has_account(self, user_id: int) -> bool:
         return self.db.fetchone("SELECT 1 FROM balances WHERE user_id = ?", (user_id,)) is not None
@@ -157,15 +157,15 @@ class cmdincome(commands.Cog):
         )
 
     def set_role_income_last_collect(self, role_id: int, timestamp: float):
-        """Compatibilite : marque le role entier. Prefere set_user_last_collect."""
+        """Compatibility: marks the whole role. Prefer set_user_last_collect."""
         self.db.execute("UPDATE role_income SET last_collect = ? WHERE role_id = ?", (timestamp, role_id))
 
     def get_user_last_collect(self, role_id: int, user_id: int) -> float:
-        """Derniere collecte de CE joueur pour CE role.
+        """Last collection by THIS player for THIS role.
 
-        Le cooldown vivait sur role_income.last_collect, donc partage : le
-        premier joueur a collecter bloquait tous les autres porteurs du role
-        jusqu'a la fin de l'intervalle.
+        The cooldown used to live in role_income.last_collect, so it was shared: the
+        first player to collect blocked everyone else who had the role until the end
+        of the interval.
         """
         row = self.db.fetchone(
             "SELECT last_collect FROM role_income_state WHERE role_id = ? AND user_id = ?",
@@ -173,8 +173,8 @@ class cmdincome(commands.Cog):
         )
         if row is not None:
             return row["last_collect"]
-        # Aucun etat pour ce joueur : on repart du repere migre (user_id 0), ce
-        # qui evite un versement immediat a tout le monde apres la migration.
+        # No state for this player: start from the migrated marker (user_id 0), which
+        # avoids an immediate payment to everyone after the migration.
         legacy = self.db.fetchone(
             "SELECT last_collect FROM role_income_state WHERE role_id = ? AND user_id = 0",
             (role_id,),
@@ -188,7 +188,7 @@ class cmdincome(commands.Cog):
             (role_id, user_id, timestamp),
         )
 
-    # --- config revenus passifs par serveur ---
+    # --- passive income config per server ---
 
     def get_income_config(self, guild_id: int) -> dict:
         self.db.execute(
@@ -253,18 +253,18 @@ class cmdincome(commands.Cog):
     def build_income_panel_embed(self, guild: discord.Guild, cfg: dict):
         channel_id = cfg.get("log_channel_id")
         log_channel = guild.get_channel(channel_id) if channel_id else None
-        log_label = f"#{log_channel.name}" if log_channel else "Non defini"
+        log_label = f"#{log_channel.name}" if log_channel else "Not set"
 
         embed = discord.Embed(
-            title="Panneau Revenus Passifs",
-            description="Configuration des revenus passifs et de la collecte.",
+            title="Passive income panel",
+            description="Configuration of the passive income and of the collection.",
             color=discord.Color.teal(),
         )
-        embed.add_field(name="Collecte active", value="Oui" if cfg["collect_enabled"] else "Non", inline=True)
-        embed.add_field(name="Montant defaut", value=f"{float(cfg['default_amount']):.2f}", inline=True)
-        embed.add_field(name="Intervalle defaut", value=f"{int(cfg['default_interval_hours'])}h", inline=True)
-        embed.add_field(name="Canal logs", value=log_label, inline=False)
-        embed.set_footer(text=f"Serveur: {guild.name}")
+        embed.add_field(name="Collecting enabled", value="Yes" if cfg["collect_enabled"] else "No", inline=True)
+        embed.add_field(name="Default amount", value=f"{float(cfg['default_amount']):.2f}", inline=True)
+        embed.add_field(name="Default interval", value=f"{int(cfg['default_interval_hours'])}h", inline=True)
+        embed.add_field(name="Log channel", value=log_label, inline=False)
+        embed.set_footer(text=f"Server: {guild.name}")
         return embed
 
     @commands.command()
@@ -283,68 +283,68 @@ class cmdincome(commands.Cog):
             collect_interval = f"{int(cfg['default_interval_hours'])}h"
         role = discord.utils.get(ctx.guild.roles, id=role_id)
         if role is None:
-            await ctx.send(f"Le rôle avec l'ID {role_id} n'existe pas sur ce serveur.")
+            await ctx.send(f"The role with the ID {role_id} does not exist on this server.")
             return
         if self.get_role_income(role.id) is not None:
-            await ctx.send(f"Le rôle {role_id} a déjà un gain associé.")
+            await ctx.send(f"The role {role_id} already has an income.")
             return
 
         try:
             hours = int(collect_interval.replace("h", ""))
             collect_interval_sec = hours * 3600
         except ValueError:
-            await ctx.send("Le temps de collecte doit être un nombre entier suivi de la lettre 'h'. Exemple: 12h")
+            await ctx.send("The collection time must be a whole number followed by the letter 'h'. Example: 12h")
             return
 
         self.add_role_income(role.id, role.name, amount, collect_interval_sec)
-        await ctx.send(f"Le rôle {role.name} a été ajouté à la liste des rôles avec un gain de : {amount} collectable toutes les {collect_interval} heures.")
-        await self.send_income_log(ctx.guild, f"[INCOME] role_income_add role={role.name} amount={amount} interval={collect_interval} par {ctx.author.mention}")
+        await ctx.send(f"The role {role.name} was added to the income roles: {amount}, collectable every {collect_interval} hours.")
+        await self.send_income_log(ctx.guild, f"[INCOME] role_income_add role={role.name} amount={amount} interval={collect_interval} by {ctx.author.mention}")
 
     @commands.command()
     async def role_income_remove(self, ctx, role_id: int):
         if self.get_role_income(role_id) is None:
-            await ctx.send(f"Le rôle {role_id} n'a pas de gain associé.")
+            await ctx.send(f"The role {role_id} has no income.")
             return
 
         self.remove_role_income(role_id)
-        await ctx.send(f"Le rôle {role_id} a été supprimé de la liste des rôles avec gains associés.")
-        await self.send_income_log(ctx.guild, f"[INCOME] role_income_remove role_id={role_id} par {ctx.author.mention}")
+        await ctx.send(f"The role {role_id} was removed from the income roles.")
+        await self.send_income_log(ctx.guild, f"[INCOME] role_income_remove role_id={role_id} by {ctx.author.mention}")
 
     @commands.command()
     async def role_income_list(self, ctx):
         role_income = self.list_role_income()
         if not role_income:
-            await ctx.send("Il n'y a pas de rôle avec un gain associé.")
+            await ctx.send("There is no role with an income.")
             return
 
         role_list = []
         for role_data in role_income.values():
-            role_list.append(f"{role_data['name']} : {role_data['amount']} collectable toutes les {role_data['collect_interval']//3600} heures.")
+            role_list.append(f"{role_data['name']}: {role_data['amount']}, collectable every {role_data['collect_interval']//3600} hours.")
 
-        await ctx.send("Liste des rôles avec gains associés :\n" + "\n".join(role_list))
+        await ctx.send("Income roles:\n" + "\n".join(role_list))
 
     @commands.command()
     async def role_income_edit(self, ctx, role_id: int, amount: float, collect_interval: str):
         if self.get_role_income(role_id) is None:
-            await ctx.send(f"Le rôle {role_id} n'a pas de gain associé.")
+            await ctx.send(f"The role {role_id} has no income.")
             return
 
         try:
             hours = int(collect_interval.replace("h", ""))
             collect_interval_sec = hours * 3600
         except ValueError:
-            await ctx.send("Le temps de collecte doit être un nombre entier suivi de la lettre 'h'. Exemple: 12h")
+            await ctx.send("The collection time must be a whole number followed by the letter 'h'. Example: 12h")
             return
 
         self.update_role_income(role_id, amount, collect_interval_sec)
-        await ctx.send(f"Le gain associé au rôle {role_id} a été modifié : {amount} par collecte toutes les {collect_interval} heures.")
-        await self.send_income_log(ctx.guild, f"[INCOME] role_income_edit role_id={role_id} amount={amount} interval={collect_interval} par {ctx.author.mention}")
+        await ctx.send(f"The income of the role {role_id} was changed: {amount} per collection, every {collect_interval} hours.")
+        await self.send_income_log(ctx.guild, f"[INCOME] role_income_edit role_id={role_id} amount={amount} interval={collect_interval} by {ctx.author.mention}")
 
     @commands.command()
     async def collect_income(self, ctx):
         cfg = self.get_income_config(ctx.guild.id)
         if not cfg["collect_enabled"]:
-            await ctx.send("La collecte de revenus passifs est desactivee sur ce serveur.")
+            await ctx.send("Collecting passive income is disabled on this server.")
             return
 
         member = ctx.author
@@ -362,19 +362,19 @@ class cmdincome(commands.Cog):
             if current_time - last_collect >= role_data["collect_interval"]:
                 self.add_balance(member.id, role_data["amount"])
                 self.set_user_last_collect(role_id, member.id, current_time)
-                self.db.log_transaction(ctx.guild.id, member.id, role_data["amount"], "income", f"rôle {role_data['name']}")
+                self.db.log_transaction(ctx.guild.id, member.id, role_data["amount"], "income", f"role {role_data['name']}")
                 new_balance = self.get_balance(member.id)
-                await ctx.send(f"{member.mention}, vous avez collecté **{role_data['amount']:.2f}** pièces grâce à votre rôle **{role_data['name']}**. Nouveau solde : **{new_balance:.2f}** pièces.")
+                await ctx.send(f"{member.mention}, you collected **{role_data['amount']:.2f}** coins thanks to your **{role_data['name']}** role. New balance: **{new_balance:.2f}** coins.")
                 collected_any = True
             else:
                 time_left = role_data["collect_interval"] - (current_time - last_collect)
                 hours_left = int(time_left // 3600)
                 minutes_left = int((time_left % 3600) // 60)
-                await ctx.send(f"{member.mention}, vous devez attendre encore **{hours_left}h {minutes_left}min** avant de collecter votre gain pour le rôle **{role_data['name']}**.")
+                await ctx.send(f"{member.mention}, you must wait **{hours_left}h {minutes_left}min** more before collecting the income of the **{role_data['name']}** role.")
                 collected_any = True
 
         if not collected_any:
-            await ctx.send(f"{member.mention}, vous n'avez aucun rôle avec un gain passif associé.")
+            await ctx.send(f"{member.mention}, you have no role with a passive income.")
 
 
 def setup(bot, db):

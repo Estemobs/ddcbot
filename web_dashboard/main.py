@@ -1,8 +1,8 @@
 """DDCBot Web Dashboard - FastAPI admin interface.
 
-Dashboard web admin pour ddcbot. Lit/ecrit dans la meme base SQLite
-que le bot Discord. Expose une interface web pour gerer toutes les
-configurations par serveur.
+Admin web dashboard for ddcbot. Reads/writes the same SQLite database as the
+Discord bot. Exposes a web interface to manage all the configurations per
+server.
 """
 
 import hashlib
@@ -54,8 +54,8 @@ def nav_guilds(ctx):
 
 templates.env.globals["nav_guilds"] = nav_guilds
 
-# Modules configurables par serveur. Source de verite unique : la nav laterale,
-# la grille de la page serveur et le calcul des statuts s'en servent tous.
+# Modules configurable per server. Single source of truth: the side nav, the
+# grid of the server page and the computation of the statuses all use it.
 GUILD_MODULES = [
     {"slug": "economy", "key": "module.economy", "icon": "coins", "table": "economy_config"},
     {"slug": "work", "key": "module.work", "icon": "briefcase", "table": "work_settings"},
@@ -102,7 +102,7 @@ _GUILD_PATH_RE = re.compile(r"^/guild/(\d+)")
 
 @pass_context
 def current_guild(ctx):
-    """Guild id de la page courante (nav contextuelle), ou None."""
+    """Guild id of the current page (contextual nav), or None."""
     request = ctx.get("request")
     if request is None:
         return None
@@ -127,9 +127,9 @@ shop = ShopEngine(db)
 
 DASHBOARD_TOKEN = os.environ.get("DASHBOARD_TOKEN", "")
 API_KEY = os.environ.get("DASHBOARD_API_KEY", "")
-# Sans token, le dashboard refuse de servir (503) : il donne la main sur toute
-# la configuration du bot. DASHBOARD_ALLOW_NO_AUTH=1 desactive cette securite
-# (developpement local uniquement).
+# Without a token, the dashboard refuses to serve (503): it gives control over the
+# whole configuration of the bot. DASHBOARD_ALLOW_NO_AUTH=1 disables this
+# protection (local development only).
 ALLOW_NO_AUTH = os.environ.get("DASHBOARD_ALLOW_NO_AUTH", "").strip().lower() in ("1", "true", "yes")
 _sessions = {}
 
@@ -154,7 +154,7 @@ def _hash_token(token: str) -> str:
 
 
 def _secret_matches(candidate: str, *secrets_: str) -> bool:
-    """Comparaison a temps constant, en ignorant les secrets non configures."""
+    """Constant-time comparison, ignoring the secrets that are not configured."""
     if not candidate:
         return False
     ok = False
@@ -185,8 +185,8 @@ async def auth_middleware(request: Request, call_next):
         return await call_next(request)
     if not DASHBOARD_TOKEN and not ALLOW_NO_AUTH:
         return PlainTextResponse(
-            "Dashboard desactive : definissez DASHBOARD_TOKEN dans .env "
-            "(ou DASHBOARD_ALLOW_NO_AUTH=1 pour un usage local sans authentification).",
+            "Dashboard disabled: set DASHBOARD_TOKEN in .env "
+            "(or DASHBOARD_ALLOW_NO_AUTH=1 for a local use without authentication).",
             status_code=503,
         )
     if path == "/login" or path == "/api/login":
@@ -283,11 +283,11 @@ def get_guilds():
 
 
 def guild_info(guild_id):
-    """Nom/icone d'un serveur depuis guild_meta, avec repli sur l'identifiant.
+    """Name/icon of a server from guild_meta, falling back on the id.
 
-    Le bot alimente guild_meta (voir main.py sync_guild_meta) ; tant qu'il n'a
-    pas tourne depuis la migration, `name` reste None et les gabarits affichent
-    l'identifiant numerique.
+    The bot fills guild_meta (see main.py sync_guild_meta); as long as it has not
+    run since the migration, `name` stays None and the templates show the numeric
+    id.
     """
     row = None
     try:
@@ -308,12 +308,12 @@ def guild_info(guild_id):
 templates.env.globals["guild_info"] = guild_info
 
 
-# ── Pages principales ──
+# ── Main pages ──
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
     guilds = get_guilds()
-    # Ancien lien ?guild_id=... : renvoie vers la page du serveur.
+    # Old ?guild_id=... link: redirects to the page of the server.
     selected_guild = request.query_params.get("guild_id")
     if selected_guild and selected_guild.isdigit() and int(selected_guild) in guilds:
         return RedirectResponse(f"/guild/{int(selected_guild)}", status_code=303)
@@ -351,7 +351,7 @@ async def index(request: Request):
     })
 
 
-# ── Vue d'ensemble d'un serveur ──
+# ── Overview of a server ──
 
 def _module_is_configured(table: str, guild_id: int) -> bool:
     if not table:
@@ -446,7 +446,7 @@ async def economy_add_money(
     )
     db.execute(
         "INSERT INTO transactions (guild_id, user_id, amount, kind, detail) VALUES (?, ?, ?, ?, ?)",
-        (guild_id, user_id, amount, "web_add", "Ajout via dashboard web"),
+        (guild_id, user_id, amount, "web_add", "Added from the web dashboard"),
     )
     return RedirectResponse(f"/guild/{guild_id}/economy", status_code=303)
 
@@ -462,7 +462,7 @@ async def economy_remove_money(
     )
     db.execute(
         "INSERT INTO transactions (guild_id, user_id, amount, kind, detail) VALUES (?, ?, ?, ?, ?)",
-        (guild_id, user_id, -amount, "web_remove", "Retrait via dashboard web"),
+        (guild_id, user_id, -amount, "web_remove", "Removed from the web dashboard"),
     )
     return RedirectResponse(f"/guild/{guild_id}/economy", status_code=303)
 
@@ -992,11 +992,11 @@ async def steam_page(request: Request, guild_id: int):
     })
 
 
-# Steam ne se configure plus : le cog passe par les pages publiques de
-# steamcommunity.com, sans cle d'API.
+# Steam no longer needs any configuration: the cog uses the public pages of
+# steamcommunity.com, without an API key.
 
 
-# ── Twitch (sans cle d'API : endpoint GraphQL public de twitch.tv) ──
+# ── Twitch (without API key: public GraphQL endpoint of twitch.tv) ──
 
 @app.get("/guild/{guild_id}/twitch", response_class=HTMLResponse)
 async def twitch_page(request: Request, guild_id: int):
@@ -1107,7 +1107,7 @@ async def rss_page(request: Request, guild_id: int):
     })
 
 
-# ── Langue / i18n ──
+# ── Language / i18n ──
 
 @app.get("/guild/{guild_id}/lang", response_class=HTMLResponse)
 async def lang_page(request: Request, guild_id: int):
@@ -1120,7 +1120,7 @@ async def lang_page(request: Request, guild_id: int):
 @app.post("/guild/{guild_id}/lang/config")
 async def lang_save(
     request: Request, guild_id: int,
-    lang: str = Form("fr"),
+    lang: str = Form("en"),
 ):
     db.execute(
         "INSERT INTO guild_lang (guild_id, lang) VALUES (?, ?) "
@@ -1182,7 +1182,7 @@ def _json_safe(row):
     return dict(row) if row else None
 
 
-# ── API JSON par module ──
+# ── JSON API per module ──
 
 @app.get("/api/guild/{guild_id}/leveling")
 async def api_guild_leveling(guild_id: int):
@@ -1406,10 +1406,10 @@ async def api_giveaways():
 
 
 def _access_from_form(free: int, price: int, ticket: int, roles: str) -> list:
-    """Cases cochees + identifiants de roles -> conditions d'acces.
+    """Ticked boxes + role ids -> access conditions.
 
-    Aucune case cochee laisse la liste vide, ce que le moteur interprete comme
-    le comportement historique : payant si un prix est defini, libre sinon.
+    No ticked box leaves the list empty, which the engine reads as the historical
+    behaviour: paid if a price is set, free otherwise.
     """
     options = []
     if free:
@@ -1426,8 +1426,8 @@ def _access_from_form(free: int, price: int, ticket: int, roles: str) -> list:
 
 
 # ── Casino ──
-# Les jeux sont des donnees : tout ce qui est editable ici (jeux, lots, poids,
-# cooldowns, quetes, effets) est lu tel quel par le bot via casino_engine.
+# Games are data: everything that can be edited here (games, prizes, weights,
+# cooldowns, quests, effects) is read as is by the bot through casino_engine.
 
 @app.get("/guild/{guild_id}/casino", response_class=HTMLResponse)
 async def casino_page(request: Request, guild_id: int):
@@ -1504,7 +1504,7 @@ async def casino_game_edit(
         cooldown_seconds=cooldown_seconds, description=description, enabled=enabled,
         access=_access_from_form(access_free, access_price, access_ticket, access_roles),
     )
-    return RedirectResponse(f"/guild/{guild_id}/casino#jeu-{game_id}", status_code=303)
+    return RedirectResponse(f"/guild/{guild_id}/casino#game-{game_id}", status_code=303)
 
 
 @app.post("/guild/{guild_id}/casino/game/{game_id}/delete")
@@ -1529,7 +1529,7 @@ async def casino_lot_add(
         )
     except (CasinoError, ValueError):
         pass
-    return RedirectResponse(f"/guild/{guild_id}/casino#jeu-{game_id}", status_code=303)
+    return RedirectResponse(f"/guild/{guild_id}/casino#game-{game_id}", status_code=303)
 
 
 @app.post("/guild/{guild_id}/casino/lot/{lot_id}/edit")
@@ -1543,13 +1543,13 @@ async def casino_lot_edit(
         casino.update_lot(lot_id, reward_value=reward_value, weight=weight)
     except CasinoError:
         pass
-    return RedirectResponse(f"/guild/{guild_id}/casino#jeu-{game_id}", status_code=303)
+    return RedirectResponse(f"/guild/{guild_id}/casino#game-{game_id}", status_code=303)
 
 
 @app.post("/guild/{guild_id}/casino/lot/{lot_id}/delete")
 async def casino_lot_delete(guild_id: int, lot_id: int, game_id: int = Form(0)):
     casino.delete_lot(lot_id)
-    return RedirectResponse(f"/guild/{guild_id}/casino#jeu-{game_id}", status_code=303)
+    return RedirectResponse(f"/guild/{guild_id}/casino#game-{game_id}", status_code=303)
 
 
 @app.post("/guild/{guild_id}/casino/quest/add")
@@ -1572,13 +1572,13 @@ async def casino_quest_add(
         )
     except CasinoError:
         pass
-    return RedirectResponse(f"/guild/{guild_id}/casino#quetes", status_code=303)
+    return RedirectResponse(f"/guild/{guild_id}/casino#quests", status_code=303)
 
 
 @app.post("/guild/{guild_id}/casino/quest/{quest_id}/delete")
 async def casino_quest_delete(guild_id: int, quest_id: int):
     casino.delete_quest(quest_id)
-    return RedirectResponse(f"/guild/{guild_id}/casino#quetes", status_code=303)
+    return RedirectResponse(f"/guild/{guild_id}/casino#quests", status_code=303)
 
 
 @app.post("/guild/{guild_id}/casino/style")
@@ -1656,7 +1656,7 @@ async def api_notes(guild_id: int = 0):
     return {"notes": [dict(n) for n in notes]}
 
 
-# ── Succes ──
+# ── Achievements ──
 
 @app.get("/guild/{guild_id}/achievements", response_class=HTMLResponse)
 async def achievements_page(request: Request, guild_id: int):
@@ -1722,7 +1722,7 @@ async def achievements_delete(guild_id: int, achievement_id: int):
     return RedirectResponse(f"/guild/{guild_id}/achievements", status_code=303)
 
 
-# ── Automatisations ──
+# ── Automations ──
 
 @app.get("/guild/{guild_id}/automations", response_class=HTMLResponse)
 async def automations_page(request: Request, guild_id: int):
@@ -1783,7 +1783,7 @@ async def automations_delete(guild_id: int, rule_id: int):
     return RedirectResponse(f"/guild/{guild_id}/automations", status_code=303)
 
 
-# ── Salon d'accueil ──
+# ── Welcome channel ──
 
 @app.get("/guild/{guild_id}/welcomepanel", response_class=HTMLResponse)
 async def welcomepanel_page(request: Request, guild_id: int):
@@ -1815,9 +1815,9 @@ async def welcomepanel_save(
     return RedirectResponse(f"/guild/{guild_id}/welcomepanel", status_code=303)
 
 
-# ── Messages Embed ──
-# La composition se fait ici (avec apercu) ; le bot ne fait que publier et
-# corriger en place. embed_builder porte les limites imposees par Discord.
+# ── Embed messages ──
+# They are composed here (with a preview); the bot only publishes and fixes
+# them in place. embed_builder holds the limits set by Discord.
 
 @app.get("/guild/{guild_id}/embeds", response_class=HTMLResponse)
 async def embeds_page(request: Request, guild_id: int):
@@ -1856,8 +1856,8 @@ async def embeds_save(
     name = name.strip()
     if not name:
         return RedirectResponse(f"/guild/{guild_id}/embeds", status_code=303)
-    # On normalise les champs avant stockage : un JSON casse saisi a la main ne
-    # doit pas empecher l'enregistrement du reste.
+    # The fields are normalised before being stored: a broken JSON typed by hand
+    # must not prevent the rest from being saved.
     normalised = json.dumps(embed_builder.parse_fields(fields_json))
     db.execute(
         "INSERT INTO embeds (guild_id, name, title, description, color, url, author_name, "
@@ -1882,8 +1882,8 @@ async def embeds_delete(guild_id: int, name: str = Form(...)):
 
 
 # ── Emojis ──
-# Miroir alimente par le bot (cogs/embeds.sync_emojis) : le dashboard n'a pas de
-# connexion Discord et ne peut pas lister les emojis autrement.
+# Mirror filled by the bot (cogs/embeds.sync_emojis): the dashboard has no
+# Discord connection and cannot list the emojis in another way.
 
 @app.get("/guild/{guild_id}/emojis", response_class=HTMLResponse)
 async def emojis_page(request: Request, guild_id: int):
@@ -1895,10 +1895,10 @@ async def emojis_page(request: Request, guild_id: int):
     })
 
 
-# ── Boutique ──
-# Distincte du catalogue des jeux : ici on vend des entrees de jeu, des roles
-# et des objets. Un article « ticket » depose une entree dans l'inventaire, que
-# le jeu correspondant consomme ensuite.
+# ── Shop ──
+# Separate from the game catalogue: this sells game tickets, roles and items.
+# A "ticket" item puts a ticket in the inventory, which the matching game then
+# consumes.
 
 @app.get("/guild/{guild_id}/shop", response_class=HTMLResponse)
 async def shop_page(request: Request, guild_id: int):
@@ -1966,21 +1966,21 @@ async def shop_delete(guild_id: int, slug: str = Form(...)):
 
 @app.post("/guild/{guild_id}/shop/sell-game")
 async def shop_sell_game(guild_id: int, slug: str = Form(...), price: float = Form(0)):
-    """Met en vente l'entree d'un jeu en un clic depuis la page Casino."""
+    """Put the ticket of a game on sale in one click from the Casino page."""
     game = casino.get_game(guild_id, slug)
     if game is not None:
         try:
             shop.create_item(
-                guild_id, f"ticket-{game['slug']}", f"Entrée — {game['display_name']}",
+                guild_id, f"ticket-{game['slug']}", f"Ticket — {game['display_name']}",
                 "ticket", game["slug"], price or game["price"] or 0,
-                category="Entrées de jeu",
+                category="Game tickets",
             )
         except ShopError:
             pass
     return RedirectResponse(f"/guild/{guild_id}/shop", status_code=303)
 
 
-# ── Alertes sociales (YouTube, Reddit, podcasts/RSS, Kick — sans cle d'API) ──
+# ── Social alerts (YouTube, Reddit, podcasts/RSS, Kick — without API key) ──
 
 @app.get("/guild/{guild_id}/alerts", response_class=HTMLResponse)
 async def alerts_page(request: Request, guild_id: int):
@@ -2036,7 +2036,7 @@ async def alerts_delete(guild_id: int, feed_id: int):
     return RedirectResponse(f"/guild/{guild_id}/alerts", status_code=303)
 
 
-# ── Anniversaires ──
+# ── Birthdays ──
 
 @app.get("/guild/{guild_id}/birthdays", response_class=HTMLResponse)
 async def birthdays_page(request: Request, guild_id: int):
@@ -2057,7 +2057,7 @@ async def birthdays_save(
     guild_id: int,
     channel_id: str = Form(""),
     role_id: str = Form(""),
-    message: str = Form("Joyeux anniversaire {user} ! 🎂"),
+    message: str = Form("Happy birthday {user}! 🎂"),
     announce_hour: int = Form(9),
     enabled: int = Form(0),
 ):
@@ -2083,7 +2083,7 @@ async def birthdays_delete(guild_id: int, user_id: int = Form(...)):
     return RedirectResponse(f"/guild/{guild_id}/birthdays", status_code=303)
 
 
-# ── Salons vocaux temporaires ──
+# ── Temporary voice channels ──
 
 @app.get("/guild/{guild_id}/tempvoice", response_class=HTMLResponse)
 async def tempvoice_page(request: Request, guild_id: int):
@@ -2103,7 +2103,7 @@ async def tempvoice_save(
     guild_id: int,
     hub_channel_id: str = Form(""),
     category_id: str = Form(""),
-    name_template: str = Form("Salon de {user}"),
+    name_template: str = Form("{user}'s channel"),
     user_limit: int = Form(0),
     enabled: int = Form(0),
 ):
@@ -2121,7 +2121,7 @@ async def tempvoice_save(
     return RedirectResponse(f"/guild/{guild_id}/tempvoice", status_code=303)
 
 
-# ── Salons de statistiques ──
+# ── Statistics channels ──
 
 @app.get("/guild/{guild_id}/statschannels", response_class=HTMLResponse)
 async def statschannels_page(request: Request, guild_id: int):
@@ -2159,10 +2159,10 @@ async def statschannels_delete(guild_id: int, channel_id: int = Form(...)):
     return RedirectResponse(f"/guild/{guild_id}/statschannels", status_code=303)
 
 
-# ── Notes (par serveur) ──
-# Les notes sont scopees par serveur depuis la migration 0010. Les notes creees
-# avant portent guild_id = 0 : elles restent visibles partout, signalees comme
-# heritees, et peuvent etre supprimees depuis n'importe quel serveur.
+# ── Notes (per server) ──
+# Notes are scoped per server since migration 0010. The notes created before
+# have guild_id = 0: they stay visible everywhere, marked as inherited, and can
+# be deleted from any server.
 
 @app.get("/guild/{guild_id}/notes", response_class=HTMLResponse)
 async def guild_notes_page(request: Request, guild_id: int):
@@ -2192,7 +2192,7 @@ async def guild_notes_delete(guild_id: int, title: str = Form(...), scope: int =
     return RedirectResponse(f"/guild/{guild_id}/notes", status_code=303)
 
 
-# ── Transactions (par serveur) ──
+# ── Transactions (per server) ──
 
 @app.get("/guild/{guild_id}/transactions", response_class=HTMLResponse)
 async def guild_transactions_page(request: Request, guild_id: int):
@@ -2205,9 +2205,9 @@ async def guild_transactions_page(request: Request, guild_id: int):
     })
 
 
-# ── Rappels (par serveur) ──
-# Consultation seule : un rappel a besoin d'un salon et d'un auteur Discord,
-# c'est ,rmd cote bot qui les cree. Le dashboard liste et supprime.
+# ── Reminders (per server) ──
+# Read-only: a reminder needs a Discord channel and author, so ,rmd creates
+# them on the bot side. The dashboard lists and deletes.
 
 @app.get("/guild/{guild_id}/reminders", response_class=HTMLResponse)
 async def guild_reminders_page(request: Request, guild_id: int):
@@ -2232,9 +2232,9 @@ async def guild_reminders_delete(guild_id: int, reminder_id: int = Form(...)):
     return RedirectResponse(f"/guild/{guild_id}/reminders", status_code=303)
 
 
-# ── Giveaways (par serveur) ──
-# Consultation seule : un giveaway vit sur un message Discord (reactions), il ne
-# peut pas etre cree depuis le web sans salon ni message.
+# ── Giveaways (per server) ──
+# Read-only: a giveaway lives on a Discord message (reactions), it cannot be
+# created from the web without a channel and a message.
 
 @app.get("/guild/{guild_id}/giveaways", response_class=HTMLResponse)
 async def guild_giveaways_page(request: Request, guild_id: int):
@@ -2263,9 +2263,9 @@ if __name__ == "__main__":
     host = os.environ.get("DASHBOARD_HOST", "0.0.0.0")
     if not DASHBOARD_TOKEN:
         print(
-            "ATTENTION : DASHBOARD_TOKEN est vide. "
-            + ("Le dashboard tourne SANS authentification (DASHBOARD_ALLOW_NO_AUTH=1)."
-               if ALLOW_NO_AUTH else "Toutes les pages repondront 503 tant qu'il n'est pas defini."),
+            "WARNING: DASHBOARD_TOKEN is empty. "
+            + ("The dashboard runs WITHOUT authentication (DASHBOARD_ALLOW_NO_AUTH=1)."
+               if ALLOW_NO_AUTH else "Every page will answer 503 until it is set."),
             file=sys.stderr,
         )
     port = int(os.environ.get("DASHBOARD_PORT", "8080"))

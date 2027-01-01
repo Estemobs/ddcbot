@@ -1,12 +1,12 @@
-"""i18n pour le dashboard web.
+"""i18n for the web dashboard.
 
-Traductions fr/en des textes du dashboard. Le francais est la langue par
-defaut (fallback cle -> francais -> cle), comme pour le bot Discord.
+fr/en translations of the texts of the dashboard. English is the default language
+(fallback: English, then the key), as for the Discord bot.
 """
 
 # flake8: noqa: E501
 
-# Dictionnaire de traduction. Chaque cle est partagee entre fr et en.
+# Translation dictionary. Each key is shared between fr and en.
 STRINGS = {
     "brand.subtitle": {"fr": "Admin Dashboard", "en": "Admin Dashboard"},
 
@@ -27,7 +27,7 @@ STRINGS = {
     "nav.no_server": {"fr": "Aucun serveur configure pour l'instant.", "en": "No server configured yet."},
     "nav.logout": {"fr": "Deconnexion", "en": "Log out"},
 
-    # Modules configurables (nav laterale + grille de la page serveur)
+    # Configurable modules (side nav + grid of the server page)
     "module.economy": {"fr": "Economie", "en": "Economy"},
     "module.work": {"fr": "Travail & revenus", "en": "Work & income"},
     "module.leveling": {"fr": "Niveaux & XP", "en": "Levels & XP"},
@@ -102,7 +102,7 @@ STRINGS = {
     "module.desc.reminders": {"fr": "Rappels programmes sur ce serveur", "en": "Reminders scheduled on this server"},
     "module.desc.giveaways": {"fr": "Giveaways en cours et termines", "en": "Running and finished giveaways"},
 
-    # Accueil (index)
+    # Home (index)
     "index.title": {"fr": "DDCBot - Accueil", "en": "DDCBot - Home"},
     "index.subtitle": {"fr": "Administration du bot Discord DDCBot", "en": "Administration of the DDCBot Discord bot"},
     "index.stat.servers": {"fr": "Serveurs", "en": "Servers"},
@@ -121,7 +121,7 @@ STRINGS = {
     "index.hero_desc": {"fr": "Economie, moderation, niveaux, tickets, notifications : configurez chaque module de vos serveurs Discord depuis une seule interface.", "en": "Economy, moderation, levels, tickets, notifications: configure every module of your Discord servers from a single interface."},
     "index.hero_cta": {"fr": "Ouvrir un serveur", "en": "Open a server"},
 
-    # Vue d'ensemble d'un serveur
+    # Overview of a server
     "guild.title": {"fr": "Serveur {id} - DDCBot", "en": "Server {id} - DDCBot"},
     "guild.overview": {"fr": "Vue d'ensemble des configurations", "en": "Configuration overview"},
     "guild.warnings": {"fr": "Warnings", "en": "Warnings"},
@@ -136,7 +136,7 @@ STRINGS = {
     "guild.active_modules": {"fr": "Modules actifs", "en": "Active modules"},
     "guild.modules_hint": {"fr": "Cliquez pour configurer", "en": "Click to configure"},
 
-    # Boutons / libelles communs
+    # Common buttons / labels
     "btn.save": {"fr": "Sauvegarder", "en": "Save"},
     "btn.add": {"fr": "Ajouter", "en": "Add"},
     "btn.delete": {"fr": "Supprimer", "en": "Delete"},
@@ -463,7 +463,7 @@ STRINGS = {
     "rss.cmd_list": {"fr": "Liste les notifications actives", "en": "List active notifications"},
     "rss.cmd_delete": {"fr": "Supprime une notification", "en": "Delete a notification"},
 
-    # Langue
+    # Language
     "lang_page.heading": {"fr": "Langue / Internationalisation", "en": "Language / Internationalization"},
     "lang_page.subtitle": {"fr": "Serveur {id} - Configuration de la langue du bot", "en": "Server {id} - bot language configuration"},
     "lang_page.server_lang": {"fr": "Langue du serveur", "en": "Server language"},
@@ -537,13 +537,13 @@ STRINGS = {
     "api.giveaways": {"fr": "Giveaways actifs/termines", "en": "Active/ended giveaways"},
     "api.notes": {"fr": "Notes globales", "en": "Global notes"},
 
-    # Colonnes communes tables
+    # Common table columns
     "col.command": {"fr": "Commande", "en": "Command"},
     "col.description": {"fr": "Description", "en": "Description"},
     "common.config": {"fr": "Configuration", "en": "Configuration"},
     "common.placeholders": {"fr": "Placeholders disponibles", "en": "Available placeholders"},
 
-    # Ajouts : modules notes/transactions/rappels/giveaways passes par serveur
+    # Additions: notes/transactions/reminders/giveaways modules now per server
     "notes.legacy": {"fr": "heritee", "en": "legacy"},
     "notes.legacy_hint": {
         "fr": "Note creee avant le passage des notes par serveur : visible sur tous les serveurs.",
@@ -691,7 +691,7 @@ STRINGS = {
     "twitch.channel_name": {"fr": "Chaine", "en": "Channel"},
     "twitch.empty": {"fr": "Aucune chaine suivie", "en": "No channel watched"},
 
-    # Anniversaires
+    # Birthdays
     "birthdays.subtitle": {
         "fr": "Les membres enregistrent leur date avec ,birthday JJ/MM. L'annee est facultative.",
         "en": "Members register with ,birthday DD/MM. The year is optional.",
@@ -708,7 +708,7 @@ STRINGS = {
     "birthdays.registered": {"fr": "Anniversaires enregistres", "en": "Registered birthdays"},
     "birthdays.date": {"fr": "Date", "en": "Date"},
     "birthdays.empty": {"fr": "Aucun anniversaire enregistre", "en": "No birthday registered"},
-    # Vocaux temporaires
+    # Temporary voice channels
     "tempvoice.subtitle": {
         "fr": "Rejoindre le salon hub cree un vocal au membre, supprime des qu'il se vide.",
         "en": "Joining the hub channel creates the member a voice channel, deleted once empty.",
@@ -727,7 +727,7 @@ STRINGS = {
     "tempvoice.active": {"fr": "Salons actifs", "en": "Active channels"},
     "tempvoice.owner": {"fr": "Proprietaire", "en": "Owner"},
     "tempvoice.empty": {"fr": "Aucun salon temporaire ouvert", "en": "No temporary channel open"},
-    # Salons de stats
+    # Statistics channels
     "statschannels.subtitle": {
         "fr": "Affiche un compteur vivant dans le nom d'un salon.",
         "en": "Shows a live counter in a channel name.",
@@ -848,7 +848,7 @@ STRINGS = {
                        "en": "Adds an emoji from a URL or another emoji"},
     "emojis.cmd_remove": {"fr": "Supprime un emoji", "en": "Removes an emoji"},
 
-    # Succes
+    # Achievements
     "achievements.subtitle": {
         "fr": "Des objectifs sur l'activite reelle des membres, debloques une seule fois.",
         "en": "Goals on real member activity, unlocked once each.",
@@ -865,7 +865,7 @@ STRINGS = {
     "achievements.reward.none": {"fr": "Aucune", "en": "None"},
     "achievements.reward.money": {"fr": "Argent", "en": "Money"},
     "achievements.reward.role": {"fr": "Role", "en": "Role"},
-    # Automatisations
+    # Automations
     "automations.subtitle": {
         "fr": "Un evenement, une condition, des actions. Le bot fait le reste.",
         "en": "An event, a condition, some actions. The bot does the rest.",
@@ -921,7 +921,7 @@ STRINGS = {
                                           "en": "value = amount (negative to remove)"},
     "automations.action.help.react": {"fr": "value = emoji a ajouter au message",
                                       "en": "value = emoji to add to the message"},
-    # Salon d'accueil
+    # Welcome channel
     "welcomepanel.subtitle": {
         "fr": "Un salon dedie : un panneau d'informations en tete, et les nouveaux "
               "membres salues dessous.",
@@ -993,11 +993,11 @@ STRINGS = {
 }
 
 SUPPORTED_LANGS = ("fr", "en")
-DEFAULT_LANG = "fr"
+DEFAULT_LANG = "en"
 
 
 def resolve_lang(request) -> str:
-    """Resout la langue demandee : ?lang= -> cookie dash_lang -> fr."""
+    """Resolve the requested language: ?lang= -> dash_lang cookie -> en."""
     if request is not None:
         query_lang = request.query_params.get("lang")
         if query_lang in SUPPORTED_LANGS:
@@ -1009,7 +1009,7 @@ def resolve_lang(request) -> str:
 
 
 def get_text(key: str, lang: str, **kwargs) -> str:
-    """Retourne le texte traduit pour une cle (fallback: fr -> cle)."""
+    """Return the translated text of a key (fallback: en -> key)."""
     values = STRINGS.get(key, {})
     text = values.get(lang) or values.get(DEFAULT_LANG) or key
     if kwargs:
@@ -1021,6 +1021,6 @@ def get_text(key: str, lang: str, **kwargs) -> str:
 
 
 def tr(ctx, key: str, **kwargs) -> str:
-    """Fonction Jinja context-aware: traduction avec langue du request."""
+    """Context-aware Jinja function: translation in the language of the request."""
     request = ctx.get("request")
     return get_text(key, resolve_lang(request), **kwargs)

@@ -50,10 +50,10 @@ def _make_session(payload, status=200):
 
 
 class TestNoApiKey(unittest.TestCase):
-    """Twitch exigeait un client_id et un client_secret par serveur."""
+    """Twitch used to require a client_id and a client_secret per server."""
 
     def test_no_oauth_endpoint_is_called(self):
-        """Docstring exclue : elle rappelle volontairement l'ancien fonctionnement."""
+        """Docstring excluded: it deliberately recalls how it used to work."""
         import ast
 
         tree = ast.parse((Path(__file__).resolve().parent.parent / "cogs" / "twitch.py").read_text())
@@ -96,7 +96,7 @@ class TestLiveDetection(unittest.TestCase):
         self.assertIsNone(asyncio.run(cog.fetch_channel("otplol_")))
 
     def test_preview_template_is_resolved(self):
-        """Laisses tels quels, les gabarits {width}/{height} font refuser l'image."""
+        """Left as is, the {width}/{height} placeholders make the image be refused."""
         from cogs.twitch import preview_url
         url = preview_url(LIVE_PAYLOAD["data"]["user"]["stream"])
         self.assertEqual(url, "https://cdn/live_user-640x360.jpg")
@@ -127,7 +127,7 @@ class TestWatchList(unittest.TestCase):
 
 
 class TestAnnounceOnce(unittest.TestCase):
-    """Chaque direct ne doit etre annonce qu'une fois, pas a chaque tour de boucle."""
+    """Each stream must be announced only once, not on every loop."""
 
     def setUp(self):
         self.cog = _make_cog()

@@ -1,17 +1,17 @@
-"""Salons vocaux temporaires.
+"""Temporary voice channels.
 
-Rejoindre le salon « hub » cree un vocal appartenant au membre, supprime des
-qu'il se vide. Aucune dependance externe : tout passe par l'API Discord du bot.
+Joining the "hub" channel creates a voice channel owned by the member, deleted as
+soon as it is empty. No external dependency: everything uses the Discord API of the bot.
 
-Commandes :
-  ,tempvoice                 — etat de la configuration
-  ,tempvoice hub <id>        — salon dont l'entree cree un vocal
-  ,tempvoice categorie <id>  — categorie ou creer les vocaux
-  ,tempvoice nom <modele>    — modele de nom, variables {user} et {count}
-  ,tempvoice limite <n>      — limite de membres (0 = illimitee)
+Commands:
+  ,tempvoice                 — state of the configuration
+  ,tempvoice hub <id>        — channel that creates a voice channel when joined
+  ,tempvoice category <id>   — category where the voice channels are created
+  ,tempvoice name <template> — name template, variables {user} and {count}
+  ,tempvoice limit <n>       — member limit (0 = unlimited)
   ,tempvoice on | off
-  ,voicename <nom>            — le proprietaire renomme son salon
-  ,voicelimit <n>           — le proprietaire change la limite
+  ,voicename <name>          — the owner renames their channel
+  ,voicelimit <n>            — the owner changes the limit
 """
 
 import discord
@@ -19,7 +19,7 @@ from discord.ext import commands
 
 from embed_utils import FIELD_LIMIT
 
-DEFAULT_TEMPLATE = "Salon de {user}"
+DEFAULT_TEMPLATE = "{user}'s channel"
 
 
 class cmdtempvoice(commands.Cog):
@@ -47,7 +47,7 @@ class cmdtempvoice(commands.Cog):
             list(fields.values()) + [guild_id],
         )
 
-    # --- salons crees ---
+    # --- created channels ---
 
     def register(self, channel_id: int, guild_id: int, owner_id: int):
         self.db.execute(
@@ -76,28 +76,28 @@ class cmdtempvoice(commands.Cog):
         )]
 
     def render_name(self, template: str, member, count: int = 0) -> str:
-        """Nom du salon. Discord tronque a 100 caracteres."""
+        """Name of the channel. Discord cuts it at 100 characters."""
         name = (template or DEFAULT_TEMPLATE)
         name = name.replace("{user}", getattr(member, "display_name", "?"))
         name = name.replace("{count}", str(count))
-        return name[:100] or "Salon temporaire"
+        return name[:100] or "Temporary channel"
 
     async def _delete(self, channel):
         try:
-            await channel.delete(reason="Salon temporaire vide")
+            await channel.delete(reason="Empty temporary channel")
         except discord.NotFound:
             pass
         except (discord.Forbidden, discord.HTTPException) as exc:
             # Still registered: the next start tries again
-            print(f"[DEBUG] Salon temporaire {channel.id} non supprime: {exc}")
+            print(f"[DEBUG] Temporary channel {channel.id} not deleted: {exc}")
             return
         self.forget(channel.id)
 
-    # --- evenements ---
+    # --- events ---
 
     @commands.Cog.listener()
     async def on_ready(self):
-        """Supprime les salons qui se sont vides pendant que le bot etait arrete."""
+        """Delete the channels that became empty while the bot was stopped."""
         for guild in self.bot.guilds:
             if guild.unavailable:  # its channels are unknown, not deleted
                 continue
@@ -115,7 +115,7 @@ class cmdtempvoice(commands.Cog):
         guild = member.guild
         cfg = self.get_config(guild.id)
 
-        # Un salon temporaire qui se vide est supprime.
+        # A temporary channel that becomes empty is deleted.
         if before.channel is not None and before.channel.id != (after.channel.id if after.channel else None):
             if self.is_temp(before.channel.id) and not before.channel.members:
                 await self._delete(before.channel)
@@ -125,14 +125,14 @@ class cmdtempvoice(commands.Cog):
         if after.channel is None or after.channel.id != cfg["hub_channel_id"]:
             return
 
-        # Entree dans le hub : on cree un salon a ce membre et on l'y deplace.
+        # Joining the hub: a channel is created for this member, who is moved there.
         category = guild.get_channel(cfg["category_id"]) if cfg["category_id"] else after.channel.category
         try:
             channel = await guild.create_voice_channel(
                 name=self.render_name(cfg["name_template"], member),
                 category=category,
                 user_limit=cfg["user_limit"] or None,
-                reason=f"Salon temporaire pour {member}",
+                reason=f"Temporary channel for {member}",
             )
         except (discord.Forbidden, discord.HTTPException):
             return
@@ -143,7 +143,7 @@ class cmdtempvoice(commands.Cog):
             # The member left meanwhile: nobody will ever empty this channel
             await self._delete(channel)
 
-    # --- commandes ---
+    # --- commands ---
 
     @commands.command()
     async def tempvoice(self, ctx, action: str = None, *, value: str = None):
@@ -151,18 +151,18 @@ class cmdtempvoice(commands.Cog):
         if action is None:
             hub = ctx.guild.get_channel(cfg["hub_channel_id"]) if cfg["hub_channel_id"] else None
             category = ctx.guild.get_channel(cfg["category_id"]) if cfg["category_id"] else None
-            embed = discord.Embed(title="Salons vocaux temporaires",
+            embed = discord.Embed(title="Temporary voice channels",
                                   color=discord.Color.blurple())
-            embed.add_field(name="Etat", value="Actifs" if cfg["enabled"] else "Desactives",
+            embed.add_field(name="State", value="Enabled" if cfg["enabled"] else "Disabled",
                             inline=True)
-            embed.add_field(name="Salon hub", value=hub.name if hub else "Non defini", inline=True)
-            embed.add_field(name="Categorie",
-                            value=category.name if category else "Celle du hub", inline=True)
-            embed.add_field(name="Modele de nom", value=cfg["name_template"][:FIELD_LIMIT], inline=False)
-            embed.add_field(name="Limite",
-                            value=str(cfg["user_limit"]) if cfg["user_limit"] else "Illimitee",
+            embed.add_field(name="Hub channel", value=hub.name if hub else "Not set", inline=True)
+            embed.add_field(name="Category",
+                            value=category.name if category else "Same as the hub", inline=True)
+            embed.add_field(name="Name template", value=cfg["name_template"][:FIELD_LIMIT], inline=False)
+            embed.add_field(name="Limit",
+                            value=str(cfg["user_limit"]) if cfg["user_limit"] else "Unlimited",
                             inline=True)
-            embed.add_field(name="Salons actifs",
+            embed.add_field(name="Active channels",
                             value=str(len(self.list_channels(ctx.guild.id))), inline=True)
             await ctx.send(embed=embed)
             return
@@ -173,42 +173,42 @@ class cmdtempvoice(commands.Cog):
             if value and value.strip().isdigit():
                 channel = ctx.guild.get_channel(int(value.strip()))
             if not isinstance(channel, discord.VoiceChannel):
-                await ctx.send("Usage : `,tempvoice hub <id du salon vocal>`")
+                await ctx.send("Usage: `,tempvoice hub <voice channel id>`")
                 return
             self.set_config(ctx.guild.id, hub_channel_id=channel.id)
-            await ctx.send(f"✅ Le salon **{channel.name}** créera les vocaux temporaires.")
+            await ctx.send(f"✅ The **{channel.name}** channel will create the temporary voice channels.")
         elif action in ("categorie", "category"):
             category = None
             if value and value.strip().isdigit():
                 category = ctx.guild.get_channel(int(value.strip()))
             if not isinstance(category, discord.CategoryChannel):
-                await ctx.send("Usage : `,tempvoice categorie <id de la catégorie>`")
+                await ctx.send("Usage: `,tempvoice category <category id>`")
                 return
             self.set_config(ctx.guild.id, category_id=category.id)
-            await ctx.send(f"✅ Vocaux créés dans **{category.name}**.")
+            await ctx.send(f"✅ Voice channels created in **{category.name}**.")
         elif action in ("nom", "name"):
             if not value:
-                await ctx.send("Usage : `,tempvoice nom Salon de {user}`")
+                await ctx.send("Usage: `,tempvoice name {user}'s channel`")
                 return
             self.set_config(ctx.guild.id, name_template=value)
-            await ctx.send("✅ Modèle de nom enregistré.")
+            await ctx.send("✅ Name template saved.")
         elif action in ("limite", "limit"):
             if not value or not value.strip().isdigit():
-                await ctx.send("Usage : `,tempvoice limite 5` (0 = illimitée)")
+                await ctx.send("Usage: `,tempvoice limit 5` (0 = unlimited)")
                 return
             self.set_config(ctx.guild.id, user_limit=int(value.strip()))
-            await ctx.send("✅ Limite enregistrée.")
+            await ctx.send("✅ Limit saved.")
         elif action in ("on", "off"):
             self.set_config(ctx.guild.id, enabled=1 if action == "on" else 0)
-            state = "activés." if action == "on" else "désactivés."
-            await ctx.send(f"✅ Salons temporaires {state}")
+            state = "enabled." if action == "on" else "disabled."
+            await ctx.send(f"✅ Temporary channels {state}")
         else:
             await ctx.send(
-                "Actions : `hub <id>`, `categorie <id>`, `nom <modèle>`, `limite <n>`, `on`, `off`."
+                "Actions: `hub <id>`, `category <id>`, `name <template>`, `limit <n>`, `on`, `off`."
             )
 
     def _owned_channel(self, ctx):
-        """Salon temporaire dont l'auteur est proprietaire, sinon None."""
+        """Temporary channel owned by the author, otherwise None."""
         voice = getattr(ctx.author, "voice", None)
         channel = getattr(voice, "channel", None)
         if channel is None or not self.is_temp(channel.id):
@@ -219,34 +219,34 @@ class cmdtempvoice(commands.Cog):
 
     @commands.command()
     async def voicename(self, ctx, *, name: str):
-        """Renomme son propre salon temporaire."""
+        """Rename your own temporary channel."""
         channel = self._owned_channel(ctx)
         if channel is None:
-            await ctx.send("❌ Vous devez être dans un salon temporaire qui vous appartient.")
+            await ctx.send("❌ You must be in a temporary channel that belongs to you.")
             return
         try:
             await channel.edit(name=name[:100])
         except (discord.Forbidden, discord.HTTPException):
-            await ctx.send("❌ Renommage impossible (Discord limite à 2 renommages / 10 min).")
+            await ctx.send("❌ Could not rename it (Discord allows 2 renames per 10 min).")
             return
-        await ctx.send(f"✅ Salon renommé en **{name[:100]}**.")
+        await ctx.send(f"✅ Channel renamed to **{name[:100]}**.")
 
     @commands.command()
     async def voicelimit(self, ctx, limit: int):
-        """Change la limite de membres de son salon temporaire."""
+        """Change the member limit of your temporary channel."""
         channel = self._owned_channel(ctx)
         if channel is None:
-            await ctx.send("❌ Vous devez être dans un salon temporaire qui vous appartient.")
+            await ctx.send("❌ You must be in a temporary channel that belongs to you.")
             return
         if not 0 <= limit <= 99:
-            await ctx.send("❌ La limite doit être comprise entre 0 et 99 (0 = illimitée).")
+            await ctx.send("❌ The limit must be between 0 and 99 (0 = unlimited).")
             return
         try:
             await channel.edit(user_limit=limit or None)
         except (discord.Forbidden, discord.HTTPException):
-            await ctx.send("❌ Modification impossible.")
+            await ctx.send("❌ I could not make the change.")
             return
-        await ctx.send("✅ Limite mise à jour.")
+        await ctx.send("✅ Limit updated.")
 
 
 def setup(bot, db):

@@ -1,7 +1,7 @@
-"""Auto-moderation intelligente par IA.
+"""Smart auto-moderation with AI.
 
-Utilise g4f pour analyser les messages et detecter le contenu toxique.
-Envoie un avertissement automatique et/ou supprime le message selon la config.
+Uses g4f to analyse messages and detect toxic content.
+Sends an automatic warning and/or deletes the message, depending on the config.
 """
 
 import asyncio
@@ -118,10 +118,10 @@ class cmdaimoderation(commands.Cog):
                     {
                         "role": "system",
                         "content": (
-                            "Tu es un moderateur de serveur Discord. Analyse le message suivant "
-                            "et determine s'il contient du contenu toxique (harcèlement, insultes, "
-                            "menaces, spam, contenu NSFW, discrimination, etc.). "
-                            "Reponds UNIQUEMENT avec un JSON: "
+                            "You are a moderator of a Discord server. Analyse the following message "
+                            "and determine whether it contains toxic content (harassment, insults, "
+                            "threats, spam, NSFW content, discrimination, etc.). "
+                            "Answer ONLY with a JSON: "
                             '{"toxic": true/false, "score": 0.0-1.0, "reason": "explication courte"}'
                         ),
                     },
@@ -156,8 +156,8 @@ class cmdaimoderation(commands.Cog):
         if action in ("warn", "warn_delete"):
             try:
                 await message.author.send(
-                    f"⚠️ Vous avez recu un avertissement sur **{message.guild.name}**.\n"
-                    f"Raison: {result.get('reason', 'Contenu toxique')}"
+                    f"⚠️ You received a warning on **{message.guild.name}**.\n"
+                    f"Reason: {result.get('reason', 'Toxic content')}"
                 )
             except discord.errors.Forbidden:
                 pass
@@ -170,13 +170,13 @@ class cmdaimoderation(commands.Cog):
         if log_channel:
             embed = discord.Embed(
                 title="🛡️ AI-Moderation",
-                description=f"Message de {message.author.mention} detecte comme toxique.",
+                description=f"Message from {message.author.mention} detected as toxic.",
                 color=discord.Color.red(),
             )
             embed.add_field(name="Score", value=str(result.get("score", "?")), inline=True)
             embed.add_field(name="Action", value=action, inline=True)
-            embed.add_field(name="Contenu", value=message.content[:500], inline=False)
-            embed.add_field(name="Raison", value=result.get("reason", "—"), inline=False)
+            embed.add_field(name="Content", value=message.content[:500], inline=False)
+            embed.add_field(name="Reason", value=result.get("reason", "—"), inline=False)
             try:
                 await log_channel.send(embed=embed)
             except discord.errors.Forbidden:
@@ -188,7 +188,7 @@ class cmdaimoderation(commands.Cog):
 
     @commands.command()
     async def aimod(self, ctx, state: str = None):
-        """Active/desactive l'AI-moderation (on/off) ou affiche la config."""
+        """Enable/disable the AI moderation (on/off) or show the config."""
         if state is None:
             await ctx.invoke(self.bot.get_command("aimodconfig"))
             return
@@ -198,13 +198,13 @@ class cmdaimoderation(commands.Cog):
             return
         self.save_config(ctx.guild.id, enabled=(state == "on"))
         if state == "on":
-            await ctx.send("✅ AI-Moderation activee.")
+            await ctx.send("✅ AI moderation enabled.")
         else:
-            await ctx.send("❌ AI-Moderation desactivee.")
+            await ctx.send("❌ AI moderation disabled.")
 
     @commands.command()
     async def aimodconfig(self, ctx):
-        """Affiche la configuration de l'AI-moderation."""
+        """Show the configuration of the AI moderation."""
         cfg = self.get_config(ctx.guild.id)
         ignored = self.get_ignored_roles(ctx.guild.id)
         embed = discord.Embed(
@@ -213,56 +213,56 @@ class cmdaimoderation(commands.Cog):
         )
         embed.add_field(name="Active", value="✅" if cfg["enabled"] else "❌", inline=True)
         embed.add_field(name="Action", value=cfg["action"], inline=True)
-        embed.add_field(name="Seuil", value=str(cfg["threshold"]), inline=True)
+        embed.add_field(name="Threshold", value=str(cfg["threshold"]), inline=True)
         embed.add_field(name="Cooldown", value=f"{cfg['cooldown_seconds']}s", inline=True)
         log_ch = f"<#{cfg['log_channel_id']}>" if cfg["log_channel_id"] else "—"
-        embed.add_field(name="Canal logs", value=log_ch, inline=True)
+        embed.add_field(name="Log channel", value=log_ch, inline=True)
         if ignored:
             role_list = ", ".join(f"<@&{rid}>" for rid in ignored)
-            embed.add_field(name="Roles ignores", value=role_list, inline=False)
+            embed.add_field(name="Ignored roles", value=role_list, inline=False)
         await ctx.send(embed=embed)
 
     @commands.command()
     async def aimodaction(self, ctx, action: str = None):
-        """Change l'action de l'AI-mod (warn/delete/warn_delete)."""
+        """Change the AI-mod action (warn/delete/warn_delete)."""
         if action is None or action not in ("warn", "delete", "warn_delete"):
             await ctx.send("Usage: `,aimodaction warn|delete|warn_delete`")
             return
         self.save_config(ctx.guild.id, action=action)
-        await ctx.send(f"✅ Action AI-mod definie sur `{action}`.")
+        await ctx.send(f"✅ AI-mod action set to `{action}`.")
 
     @commands.command()
     async def aimodthreshold(self, ctx, threshold: float = None):
-        """Change le seuil de detection (0.0-1.0)."""
+        """Change the detection threshold (0.0-1.0)."""
         if threshold is None or not (0.0 <= threshold <= 1.0):
-            await ctx.send("Usage: `,aimodthreshold 0.7` (entre 0.0 et 1.0)")
+            await ctx.send("Usage: `,aimodthreshold 0.7` (between 0.0 and 1.0)")
             return
         self.save_config(ctx.guild.id, threshold=threshold)
-        await ctx.send(f"✅ Seuil AI-mod defini sur `{threshold}`.")
+        await ctx.send(f"✅ AI-mod threshold set to `{threshold}`.")
 
     @commands.command()
     async def aimodignore(self, ctx, role: discord.Role = None):
-        """Ajoute/retire un role de la liste d'ignorance de l'AI-mod."""
+        """Add/remove a role from the AI-mod ignore list."""
         if role is None:
             await ctx.send("Usage: `,aimodignore @role`")
             return
         ignored = self.get_ignored_roles(ctx.guild.id)
         if role.id in ignored:
             self.remove_ignored_role(ctx.guild.id, role.id)
-            await ctx.send(f"❌ Le role {role.mention} n'est plus ignore par l'AI-mod.")
+            await ctx.send(f"❌ The role {role.mention} is no longer ignored by the AI-mod.")
         else:
             self.add_ignored_role(ctx.guild.id, role.id)
-            await ctx.send(f"✅ Le role {role.mention} est ignore par l'AI-mod.")
+            await ctx.send(f"✅ The role {role.mention} is ignored by the AI-mod.")
 
     @commands.command()
     async def aimodlog(self, ctx, channel: discord.TextChannel = None):
-        """Definit le canal de logs pour l'AI-moderation."""
+        """Set the log channel of the AI moderation."""
         if channel is None:
             self.save_config(ctx.guild.id, log_channel_id=None)
-            await ctx.send("Logs AI-mod desactivees.")
+            await ctx.send("AI-mod logs disabled.")
         else:
             self.save_config(ctx.guild.id, log_channel_id=channel.id)
-            await ctx.send(f"✅ Canal de logs AI-mod defini sur {channel.mention}.")
+            await ctx.send(f"✅ AI-mod log channel set to {channel.mention}.")
 
 
 def setup(bot, db):
